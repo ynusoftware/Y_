@@ -2,7 +2,7 @@ name: Y_ build and compiler tests
 
 on:
   push:
-    branches: [main, feature/entryuse-ytdio-ytderr, fix/gyy-dodef-brace-functions, fix/block-declaration-semicolons]
+    branches: [main, 'feature/**', feature/entryuse-ytdio-ytderr, fix/gyy-dodef-brace-functions, fix/block-declaration-semicolons]
   pull_request:
     branches: [main, feature/entryuse-ytdio-ytderr]
 
