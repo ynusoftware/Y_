@@ -16,6 +16,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y clang
+      - name: Verify dependency installer
+        run: make dep
       - name: Build interpreter and native compiler
         run: make clean && make
       - name: Test multi-error diagnostics
