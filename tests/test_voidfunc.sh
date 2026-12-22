@@ -7,21 +7,23 @@ executable="$(mktemp)"
 trap 'rm -f "$source_file" "$output" "$errors" "$executable"' EXIT
 cat > "$source_file" <<'EOF'
 !#entryuse <ytdio.hly>;
-voidfunc greet(person) {
+nllfunc greet(person) {
     $# A voidfunc can use brace blocks and Y_ comments.
     writescrn >^ "Hello, " .. person;
 };
-voidfunc main() {
+nllfunc main() {
     greet("Y_");
     greet("again");
     stash result = greet("third");
     writescrn >^ type(result);
+    stash empty_value = nll;
+    writescrn >^ type(empty_value);
 };
 EOF
 ./gyy --check "$source_file"
 ./gyy "$source_file" -o "$executable"
 "$executable" >"$output" 2>"$errors"
-expected="$(printf 'Hello, Y_\nHello, again\nHello, third\nvoid')"
+expected="$(printf 'Hello, Y_\nHello, again\nHello, third\nvoid\nvoid')"
 if [ "$(cat "$output")" != "$expected" ]; then
     cat "$output"
     cat "$errors" >&2
