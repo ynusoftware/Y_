@@ -12,6 +12,7 @@ Y_ is a modular scripting language implemented in portable C11. It uses its own 
 ## Build and run
 
 ```sh
+make dep  # install the native build toolchain
 make
 ./ylang examples/modern.ysrc
 ./ylang examples/advanced.ysrc
