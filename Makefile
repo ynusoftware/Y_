@@ -11,7 +11,7 @@ Y_RUNTIME_INCLUDE_DIR ?= $(PREFIX)/include/y_
 .PHONY: dep
 dep:
 	@set -eu; \
-	if command -v clang >/dev/null 2>&1; then echo "Clang is already installed."; exit 0; fi; \
+	if command -v cc >/dev/null 2>&1 && command -v clang >/dev/null 2>&1; then echo "Clang is already installed."; exit 0; fi; \
 	if command -v apt-get >/dev/null 2>&1; then sudo apt-get update && sudo apt-get install -y build-essential clang; \
 	elif command -v dnf >/dev/null 2>&1; then sudo dnf install -y gcc gcc-c++ make clang; \
 	elif command -v pacman >/dev/null 2>&1; then sudo pacman -S --needed --noconfirm base-devel clang; \
