@@ -12,6 +12,7 @@ Y_ is a modular scripting language implemented in portable C11. It uses its own 
 ## Build and run
 
 ```sh
+make dep  # install the native build toolchain
 make
 ./ylang examples/modern.ysrc
 ./ylang examples/advanced.ysrc
@@ -59,7 +60,7 @@ writescrn >^ memread(!$scratch, 0)
 
 `!#inclib %stdlib/math.hly%` and similar paths import `.hly` Header Library Y files embedded in the executable at build time. `!#libinc "path.hly"` loads and executes an external `.hly` Header Library Y file from disk. Both `!#inclib` and `!#libinc` accept `.hly` libraries: `!#inclib` selects a build-embedded module, while `!#libinc` reads a file at runtime. The old `.yl` extension is no longer supported. `!#adeq "path.yaq"` loads an external Adequit into the current program environment; an Adequit can import `.hly` libraries, calculate values, and define procedures for the `.ysrc` program to use. Adequits execute in the caller's environment, so their procedures and variables are available after the import. Example: `./ylang examples/adequit_demo.ysrc` runs a short program that imports `examples/quicktools.yaq`; that Adequit loads `stdlib/math.hly` and exposes reusable procedures. `.yaq` files are executable Adequits, while `.hly` means Header Library Y.
 
-`yinclude/ytdio.hly` also provides reusable helpers such as `ytdio_print`, `ytdio_read`, `ytdio_read_nonempty`, and `ytdio_confirm`. `!#inptype("prompt")` (also `!#inptype "prompt"`) requires `!#entryuse <ytdio.hly>`, displays the prompt, reads one line from standard input, and returns the entered text as a string; use an empty prompt for input without a prompt. Comments start with `$#` and continue to the end of the line; the earlier `##` form remains accepted for compatibility. Y_ uses `stash` for variables, `define` for procedures, `give` for returned values, `when` / `doit` / `else` / `done` for branches, and `repeatwhile` / `execute` / `done` for loops. Boolean values are `yes` and `no`, the empty value is `void`, and boolean operators are `both`, `either`, and `invert`. `name define = yes` checks whether a variable name is bound, independently of its value.
+`yinclude/ytdio.hly` also provides reusable helpers such as `ytdio_print`, `ytdio_read`, `ytdio_read_nonempty`, and `ytdio_confirm`. `!#inptype("prompt")` (also `!#inptype "prompt"`) requires `!#entryuse <ytdio.hly>`, displays the prompt, reads one line from standard input, and returns the entered text as a string; use an empty prompt for input without a prompt. Comments start with `$#` and continue to the end of the line; the earlier `##` form remains accepted for compatibility. Y_ uses `stash` for variables, `define` for procedures, `give` for returned values, `when` / `doit` / `else` / `done` for branches, and `repeatwhile` / `execute` / `done` for loops. Boolean values are `yes` and `no`, the empty value is `void` or its `nll` alias, and boolean operators are `both`, `either`, and `invert`. `name define = yes` checks whether a variable name is bound, independently of its value.
 
 ## HTML with Y_
 
