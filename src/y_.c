@@ -488,7 +488,7 @@ static Expr *parse_primary(Parser *p) {
         char *name = previous(p)->text;
         if (!custom && strcmp(name, "yes") == 0) { Expr *e = new_expr(E_VALUE, token.line, token.column); e->as.value.kind = V_BOOL; e->as.value.as.boolean = true; return e; }
         if (!custom && strcmp(name, "no") == 0) { Expr *e = new_expr(E_VALUE, token.line, token.column); e->as.value.kind = V_BOOL; e->as.value.as.boolean = false; return e; }
-        if (!custom && strcmp(name, "void") == 0) { Expr *e = new_expr(E_VALUE, token.line, token.column); e->as.value.kind = V_NIL; return e; }
+        if (!custom && (strcmp(name, "void") == 0 || strcmp(name, "nll") == 0)) { Expr *e = new_expr(E_VALUE, token.line, token.column); e->as.value.kind = V_NIL; return e; }
         Expr *e = new_expr(E_VARIABLE, token.line, token.column); e->as.name = name; return e;
     }
     if (match(p, T_LPAREN)) {
@@ -569,7 +569,7 @@ static void synchronize_parser(Parser *p) {
     while (peek(p)->kind != T_EOF) {
         if (match(p, T_SEMI)) return;
         if (peek(p)->kind == T_RBRACE || keyword(p, "done") || keyword(p, "else")) return;
-        if (keyword(p, "stash") || keyword(p, "define") || keyword(p, "voidfunc") || keyword(p, "when") ||
+        if (keyword(p, "stash") || keyword(p, "define") || keyword(p, "voidfunc") || keyword(p, "nllfunc") || keyword(p, "when") ||
             keyword(p, "repeatwhile") || keyword(p, "give") || keyword(p, "escape") ||
             keyword(p, "writescrn") || keyword(p, "errstate") || keyword(p, "memdesig"))
             return;
@@ -601,7 +601,7 @@ static Stmt *parse_block_mode(Parser *p, bool stop_at_else, bool stop_at_try) {
             Token name = *previous(p);
             stmt = new_stmt(S_LOCAL, start.line, start.column); stmt->as.variable.name = name.text;
             if (match(p, T_EQ) || match(p, T_ASSIGN)) stmt->as.variable.value = parse_expression(p, 1);
-        } else if (match_keyword(p, "define") || match_keyword(p, "dodef") || match_keyword(p, "voidfunc")) {
+        } else if (match_keyword(p, "define") || match_keyword(p, "dodef") || match_keyword(p, "voidfunc") || match_keyword(p, "nllfunc")) {
             Token declaration = *previous(p);
             Token name = *peek(p);
             if (!expect(p, T_NAME, "expected a procedure name")) {
