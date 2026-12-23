@@ -34,7 +34,7 @@
 
 static void usage(FILE *f) {
     fputs("gyy - Y_ native compiler (Clang backend)\n"
-          "Usage: " DRIVER_NAME " <main.ysrc> [module.ysrc|module.hly|module.yaq ...] [options]\n"
+          "Usage: " DRIVER_NAME " <main.yf> [module.yf|module.yhl|module.yaq ...] [options]\n"
           "       " DRIVER_NAME " <input.ll> [-o output] [-O0|-O1|-O2|-O3]\n"
           "Options: --check, -c, -o FILE, " COMPILER_OPTION " PATH, -Icld, -O0..-O3, -Wall, -Wextra,\n"
           "         --optimize=0..3, --warn-all, --warn-extra, --debug-info,\n"
@@ -179,20 +179,20 @@ static int check_sources(char **inputs, size_t count, int local_includes) {
             fprintf(stderr, "gyy: error: --check accepts Y_ source files, not '%s'\n", inputs[i]);
             goto fail;
         }
-        if (!has_extension(inputs[i], ".ysrc") &&
-            !has_extension(inputs[i], ".hly") &&
+        if (!has_extension(inputs[i], ".yf") && !has_extension(inputs[i], ".ysrc") &&
+            !has_extension(inputs[i], ".yhl") && !has_extension(inputs[i], ".hly") &&
             !has_extension(inputs[i], ".yaq")) {
             fprintf(stderr, "gyy: error: unsupported source file '%s' for --check\n", inputs[i]);
             goto fail;
         }
-        if (entry == SIZE_MAX && has_extension(inputs[i], ".ysrc")) entry = i;
+        if (entry == SIZE_MAX && (has_extension(inputs[i], ".yf") || has_extension(inputs[i], ".ysrc"))) entry = i;
         owned[i] = read_source(inputs[i]);
         if (!owned[i]) goto fail;
         sources[i] = owned[i];
         paths[i] = inputs[i];
     }
     if (entry == SIZE_MAX) {
-        fputs("gyy: error: --check requires at least one .ysrc entry file\n", stderr);
+        fputs("gyy: error: --check requires at least one .yf entry file\n", stderr);
         goto fail;
     }
     {
@@ -213,8 +213,8 @@ static int compile(const char*clang,const char*out,const char*opt,char **inputs,
     size_t entry=0;
     if(!is_ir) {
         size_t main_count=0;
-        for(size_t i=0;i<count;++i) if(has_extension(inputs[i],".ysrc")){if(main_count==0)entry=i;++main_count;}
-        if(main_count==0){fputs("gyy: error: expected at least one .ysrc entry file\n",stderr);return 2;}
+        for(size_t i=0;i<count;++i) if(has_extension(inputs[i],".yf")||has_extension(inputs[i],".ysrc")){if(main_count==0)entry=i;++main_count;}
+        if(main_count==0){fputs("gyy: error: expected at least one .yf entry file\n",stderr);return 2;}
         for(size_t i=0;i<count;++i){sources[i]=read_source(inputs[i]);if(!sources[i])goto fail;}
         const char *source_paths[MAX_INPUTS];
         for(size_t i=0;i<count;++i) source_paths[i]=inputs[i];
@@ -293,7 +293,7 @@ int main(int argc,char**argv) {
         else if(argv[i][0]=='-'){fprintf(stderr,"gyy: error: unrecognized command-line option '%s'\n",argv[i]);return 2;}
         else {
             if(count==MAX_INPUTS){fputs("gyy: error: too many input files\n",stderr);return 2;}
-            if(!has_extension(argv[i],".ysrc")&&!has_extension(argv[i],".hly")&&!has_extension(argv[i],".yaq")&&!has_extension(argv[i],".ll")&&!has_extension(argv[i],".o")) {
+            if(!has_extension(argv[i],".yf")&&!has_extension(argv[i],".ysrc")&&!has_extension(argv[i],".yhl")&&!has_extension(argv[i],".hly")&&!has_extension(argv[i],".yaq")&&!has_extension(argv[i],".ll")&&!has_extension(argv[i],".o")) {
                 fprintf(stderr,"gyy: error: unsupported input file type '%s'\n",argv[i]);return 2;
             }
             inputs[count++]=argv[i];
