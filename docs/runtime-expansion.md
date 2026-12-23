@@ -28,7 +28,7 @@ Coroutines require resumable execution rather than simply wrapping the existing 
 ## Phase 4 — Module system
 
 - **Explicit exports and imports:** module-level declarations, named exports, aliases, and isolated module environments.
-- Preserve existing `.hly`, `.yaq`, and `.ysrm` workflows while introducing the module system; compatibility behavior must be covered by tests.
+- Preserve existing `.yhl`, `.yaq`, and `.ysrm` workflows while introducing the module system; compatibility behavior must be covered by tests.
 
 ## Compatibility and acceptance criteria
 
