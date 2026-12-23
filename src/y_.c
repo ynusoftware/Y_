@@ -274,7 +274,7 @@ static void tokenize(Parser *parser, const char *source) {
                 add_token(parser, token);
                 continue;
             }
-            if (directive_length == 8 && strncmp(start, "entryuse", 8) == 0) {
+            if ((directive_length == 8 && strncmp(start, "entryuse", 8) == 0) || (directive_length == 5 && strncmp(start, "hdinc", 5) == 0 && (strchr(cursor, '<') != NULL && (strchr(cursor, '<') < strchr(cursor, '>' ) || !strchr(cursor, '>')))) {
                 while (*cursor == ' ' || *cursor == '\t') ++cursor;
                 if (*cursor != '<') { report_error(line, "expected '<entry.yhl>' after !#entryuse"); break; }
                 ++cursor;
@@ -304,7 +304,7 @@ static void tokenize(Parser *parser, const char *source) {
                 add_token(parser, token);
                 continue;
             }
-            if (directive_length == 6 && strncmp(start, "libinc", 6) == 0) {
+            if ((directive_length == 6 && strncmp(start, "libinc", 6) == 0) || (directive_length == 5 && strncmp(start, "hdinc", 5) == 0 && *cursor == '"' )) {
                 token.kind = T_LIBINC;
                 token.text = copy_range(start, directive_length);
                 add_token(parser, token);
@@ -323,7 +323,7 @@ static void tokenize(Parser *parser, const char *source) {
                 add_token(parser, token);
                 continue;
             }
-            if (directive_length != 6 || strncmp(start, "inclib", 6) != 0) {
+            if (!((directive_length == 6 && strncmp(start, "inclib", 6) == 0) || (directive_length == 5 && strncmp(start, "hdinc", 5) == 0))) {
                 report_error(line, "unknown directive; expected !#integ, !#decim, !#libinc, !#adeq, !#entryuse, or !#inclib");
                 break;
             }
