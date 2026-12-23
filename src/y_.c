@@ -274,7 +274,7 @@ static void tokenize(Parser *parser, const char *source) {
                 add_token(parser, token);
                 continue;
             }
-            if ((directive_length == 8 && strncmp(start, "entryuse", 8) == 0) || (directive_length == 5 && strncmp(start, "hdinc", 5) == 0 && (strchr(cursor, '<') != NULL && (strchr(cursor, '<') < strchr(cursor, '>' ) || !strchr(cursor, '>')))) {
+            if ((directive_length == 8 && strncmp(start, "entryuse", 8) == 0) || (directive_length == 5 && strncmp(start, "hdinc", 5) == 0 && cursor[strspn(cursor, " \\t")] == '<')) {
                 while (*cursor == ' ' || *cursor == '\t') ++cursor;
                 if (*cursor != '<') { report_error(line, "expected '<entry.yhl>' after !#entryuse"); break; }
                 ++cursor;
