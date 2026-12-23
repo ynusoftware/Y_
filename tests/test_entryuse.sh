@@ -144,3 +144,26 @@ EOF
 ./ylang "$source_file" >"$output" 2>"$errors"
 grep -qx '\[E_INPUT\] missing input' "$errors"
 grep -qx 'required argument is missing: username' "$errors"
+
+
+cat > "$source_file" <<'EOF'
+!#hdinc %stdlib/math.yhl%
+dodef main() {
+writescrn >^ math_clamp(12, 0, 10);
+};
+EOF
+./gyy --check "$source_file"
+./ylang "$source_file" >"$output" 2>"$errors"
+grep -qx '10' "$output"
+
+cat > "$source_file" <<'EOF'
+!#hdinc "stdlib/math.yhl"
+dodef main() {
+writescrn >^ math_clamp(12, 0, 10);
+};
+EOF
+./gyy --check "$source_file"
+./ylang "$source_file" >"$output" 2>"$errors"
+grep -qx '10' "$output"
+
+echo "PASS: !#hdinc entry, embedded-library, and external-library forms"
