@@ -7,7 +7,7 @@ errors="$(mktemp)"
 trap 'rm -f "$source_file" "$output" "$errors"' EXIT
 
 cat > "$source_file" <<'EOF'
-!#entryuse <ytdio.yhl>;
+!#hdinc <ytdio.yhl>;
 dodef main() {
 writescrn >^ "Hello from Y_!";
 stash inp = !#inptype "Enter name: ";
@@ -35,7 +35,7 @@ if ./gyy --check "$source_file" >"$output" 2>"$errors"; then
     echo "FAIL: gyy --check accepted writescrn without ytdio" >&2
     exit 1
 fi
-grep -q 'writescrn requires !#entryuse <ytdio.yhl>' "$errors"
+grep -q 'writescrn requires !#hdinc <ytdio.yhl>' "$errors"
 
 cat > "$source_file" <<'EOF'
 
@@ -47,10 +47,10 @@ if ./gyy --check "$source_file" >"$output" 2>"$errors"; then
     echo "FAIL: gyy --check accepted !#inptype without ytdio" >&2
     exit 1
 fi
-grep -q '!#inptype requires !#entryuse <ytdio.yhl>' "$errors"
+grep -q '!#inptype requires !#hdinc <ytdio.yhl>' "$errors"
 
 cat > "$source_file" <<'EOF'
-!#entryuse <ytderr.yhl>;
+!#hdinc <ytderr.yhl>;
 dodef main() {
 errstate <^ "diagnostic";
 };
@@ -69,10 +69,10 @@ if ./gyy --check "$source_file" >"$output" 2>"$errors"; then
     echo "FAIL: gyy --check accepted errstate without ytderr" >&2
     exit 1
 fi
-grep -q 'errstate requires !#entryuse <ytderr.yhl>' "$errors"
+grep -q 'errstate requires !#hdinc <ytderr.yhl>' "$errors"
 
 cat > "$source_file" <<'EOF'
-!#entryuse <not_an_entry.yhl>;
+!#hdinc <not_an_entry.yhl>;
 dodef main() {
 
 };
@@ -84,7 +84,7 @@ fi
 grep -q 'cannot find entry' "$errors"
 
 cat > "$source_file" <<'EOF'
-!#entryuse <ytdio.yhl>;
+!#hdinc <ytdio.yhl>;
 dodef main() {
 ytdio_print("helper output");
 stash entered = ytdio_read("Helper input: ");
@@ -102,7 +102,7 @@ if [ "$(cat "$output")" != "$expected" ]; then
 fi
 
 cat > "$source_file" <<'EOF'
-!#entryuse <ytderr.yhl>;
+!#hdinc <ytderr.yhl>;
 dodef main() {
 ytderr_print("helper diagnostic");
 };
@@ -114,7 +114,7 @@ grep -qx 'helper diagnostic' "$errors"
 echo "PASS: ytdio/ytderr entry gating, input syntax, and unknown-entry diagnostics"
 
 cat > "$source_file" <<'EOF'
-!#entryuse <ytdio.yhl>;
+!#hdinc <ytdio.yhl>;
 dodef main() {
 ytdio_write_success("ready");
 ytdio_write_two_column("key", "value");
@@ -132,7 +132,7 @@ if [ "$(cat "$output")" != "$expected" ]; then
 fi
 
 cat > "$source_file" <<'EOF'
-!#entryuse <ytderr.yhl>;
+!#hdinc <ytderr.yhl>;
 dodef main() {
 ytderr_code("E_INPUT", "missing input");
 ytderr_report_argument_required("username");
@@ -144,3 +144,24 @@ EOF
 ./ylang "$source_file" >"$output" 2>"$errors"
 grep -qx '\[E_INPUT\] missing input' "$errors"
 grep -qx 'required argument is missing: username' "$errors"
+
+
+cat > "$source_file" <<'EOF'
+!#hdinc %stdlib/math.yhl%
+dodef main() {
+stat 0;
+};
+EOF
+./gyy --check "$source_file"
+./ylang "$source_file" >"$output" 2>"$errors"
+
+cat > "$source_file" <<'EOF'
+!#hdinc "stdlib/math.yhl"
+dodef main() {
+stat 0;
+};
+EOF
+./gyy --check "$source_file"
+./ylang "$source_file" >"$output" 2>"$errors"
+
+echo "PASS: !#hdinc entry, embedded-library, and external-library forms"

@@ -5,7 +5,7 @@ output="$(mktemp)"
 errors="$(mktemp)"
 trap 'rm -f "$source_file" "$output" "$errors"' EXIT
 cat > "$source_file" <<'EOF'
-!#entryuse <ytdio.hly>;
+!#hdinc <ytdio.hly>;
 dodef main() {
 define sequence(start) {
     stash n = start;

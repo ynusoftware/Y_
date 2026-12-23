@@ -1,7 +1,7 @@
 ## An Adequit packages reusable calculations for a short .ysrc program.
 ## It imports a Header Library Y module and exposes one focused procedure.
 
-!#inclib %stdlib/math.hly%
+!#hdinc %stdlib/math.hly%
 
 define quick_bound(value, low, high)
     give math_clamp(value, low, high)

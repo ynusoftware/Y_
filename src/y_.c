@@ -274,16 +274,16 @@ static void tokenize(Parser *parser, const char *source) {
                 add_token(parser, token);
                 continue;
             }
-            if (directive_length == 8 && strncmp(start, "entryuse", 8) == 0) {
+            if ((directive_length == 8 && strncmp(start, "entryuse", 8) == 0) || (directive_length == 5 && strncmp(start, "hdinc", 5) == 0 && cursor[strspn(cursor, " \t")] == '<')) {
                 while (*cursor == ' ' || *cursor == '\t') ++cursor;
-                if (*cursor != '<') { report_error(line, "expected '<entry.yhl>' after !#entryuse"); break; }
+                if (*cursor != '<') { report_error(line, "expected '<entry.yhl>' after !#hdinc"); break; }
                 ++cursor;
                 const char *path_start = cursor;
                 while (*cursor && *cursor != '>' && *cursor != '\n') ++cursor;
                 size_t path_length = (size_t)(cursor - path_start);
                 if (*cursor != '>' || path_length <= 4 ||
                     (strncmp(path_start + path_length - 4, ".yhl", 4) != 0 && strncmp(path_start + path_length - 4, ".hly", 4) != 0)) {
-                    report_error(line, "!#entryuse requires a non-empty .yhl entry name inside '<' and '>'");
+                    report_error(line, "!#hdinc requires a non-empty .yhl entry name inside '<' and '>'");
                     break;
                 }
                 token.kind = T_ENTRYUSE;
@@ -304,7 +304,7 @@ static void tokenize(Parser *parser, const char *source) {
                 add_token(parser, token);
                 continue;
             }
-            if (directive_length == 6 && strncmp(start, "libinc", 6) == 0) {
+            if ((directive_length == 6 && strncmp(start, "libinc", 6) == 0) || (directive_length == 5 && strncmp(start, "hdinc", 5) == 0 && cursor[strspn(cursor, " \t")] == '"' )) {
                 token.kind = T_LIBINC;
                 token.text = copy_range(start, directive_length);
                 add_token(parser, token);
@@ -323,8 +323,8 @@ static void tokenize(Parser *parser, const char *source) {
                 add_token(parser, token);
                 continue;
             }
-            if (directive_length != 6 || strncmp(start, "inclib", 6) != 0) {
-                report_error(line, "unknown directive; expected !#integ, !#decim, !#libinc, !#adeq, !#entryuse, or !#inclib");
+            if (!((directive_length == 6 && strncmp(start, "inclib", 6) == 0) || (directive_length == 5 && strncmp(start, "hdinc", 5) == 0))) {
+                report_error(line, "unknown directive; expected !#integ, !#decim, !#hdinc, or !#adeq");
                 break;
             }
             while (*cursor == ' ' || *cursor == '\t') ++cursor;
@@ -1041,7 +1041,7 @@ static void analyze_statements(Stmt *stmt, Env *scope) {
                 break;
             case S_ERROR_OUTPUT:
                 if (!env_has_entry(scope, "ytderr"))
-                    report_error_at(s->line, s->column, "errstate requires !#entryuse <ytderr.yhl>");
+                    report_error_at(s->line, s->column, "errstate requires !#hdinc <ytderr.yhl>");
                 analyze_expression(s->as.expression, scope);
                 break;
             case S_MEMORY:
@@ -1053,11 +1053,11 @@ static void analyze_statements(Stmt *stmt, Env *scope) {
                 analyze_expression(s->as.expression, scope);
                 break;
             case S_LABEL:
-                if (!env_has_entry(scope, "oxy")) report_error_at(s->line, s->column, "labels require !#entryuse <oxy.yhl>");
+                if (!env_has_entry(scope, "oxy")) report_error_at(s->line, s->column, "labels require !#hdinc <oxy.yhl>");
                 analyze_statements(s->as.label.body, scope);
                 break;
             case S_GOTO:
-                if (!env_has_entry(scope, "oxy")) report_error_at(s->line, s->column, "oxy jumps require !#entryuse <oxy.yhl>");
+                if (!env_has_entry(scope, "oxy")) report_error_at(s->line, s->column, "oxy jumps require !#hdinc <oxy.yhl>");
                 break;
             case S_FUNCTION: {
                 Env *function_scope = new_env(scope);
@@ -1170,11 +1170,11 @@ static void analyze_expression(Expr *expr, Env *scope) {
             if (expr->as.call.callee && expr->as.call.callee->kind == E_VARIABLE) {
                 const char *name = expr->as.call.callee->as.name;
                 if (strcmp(name, "input") == 0 && !env_has_entry(scope, "ytdio"))
-                    report_error_at(expr->line, expr->column, "!#inptype requires !#entryuse <ytdio.yhl>");
+                    report_error_at(expr->line, expr->column, "!#inptype requires !#hdinc <ytdio.yhl>");
                 if (strcmp(name, "writescrn") == 0 && !env_has_entry(scope, "ytdio"))
-                    report_error_at(expr->line, expr->column, "writescrn requires !#entryuse <ytdio.yhl>");
+                    report_error_at(expr->line, expr->column, "writescrn requires !#hdinc <ytdio.yhl>");
                 if (strcmp(name, "y_console_write") == 0 && !env_has_entry(scope, "ytdio"))
-                    report_error_at(expr->line, expr->column, "y_console_write requires !#entryuse <ytdio.yhl>");
+                    report_error_at(expr->line, expr->column, "y_console_write requires !#hdinc <ytdio.yhl>");
                 if (strcmp(name, "writescrn") != 0 && !is_builtin_name(name) && !find_value(scope, name)) {
                     char message[256];
                     snprintf(message, sizeof(message), "call to undefined function '%s'", name);
@@ -1510,7 +1510,7 @@ static Value call_function(Expr *expr, Env *env) {
             }
         } else if (strcmp(name, "y_console_write") == 0) {
             if (!env_has_entry(env, "ytdio")) {
-                report_error_at(expr->line, expr->column, "y_console_write requires !#entryuse <ytdio.yhl>");
+                report_error_at(expr->line, expr->column, "y_console_write requires !#hdinc <ytdio.yhl>");
             } else if (expr->as.call.count != 1) {
                 report_error_at(expr->line, expr->column, "y_console_write expects exactly one value");
             } else {
@@ -1522,7 +1522,7 @@ static Value call_function(Expr *expr, Env *env) {
             }
         } else if (strcmp(name, "input") == 0) {
             if (!env_has_entry(env, "ytdio"))
-                report_error_at(expr->line, expr->column, "!#inptype requires !#entryuse <ytdio.yhl>");
+                report_error_at(expr->line, expr->column, "!#inptype requires !#hdinc <ytdio.yhl>");
             else if (expr->as.call.count > 1) report_error_at(expr->line, expr->column, "input expects zero arguments or one prompt string");
             else if (expr->as.call.count == 1 && args[0].kind != V_STRING) report_error_at(expr->line, expr->column, "input prompt must be a string");
             else {
@@ -2147,7 +2147,7 @@ static Result execute(Stmt *stmt, Env *env) {
             break;
         case S_ERROR_OUTPUT:
             if (!env_has_entry(env, "ytderr"))
-                report_error_at(stmt->line, stmt->column, "errstate requires !#entryuse <ytderr.yhl>");
+                report_error_at(stmt->line, stmt->column, "errstate requires !#hdinc <ytderr.yhl>");
             else { write_value(stderr, evaluate(stmt->as.expression, env)); fputc('\n', stderr); }
             break;
         case S_MEMORY: {
@@ -2224,10 +2224,10 @@ static Result execute(Stmt *stmt, Env *env) {
         }
         case S_INCLUDE: {
             Value path = evaluate(stmt->as.expression, env);
-            if (path.kind != V_STRING) { report_error_at(stmt->line, stmt->column, "!#libinc expects a quoted .yhl path"); break; }
+            if (path.kind != V_STRING) { report_error_at(stmt->line, stmt->column, "!#hdinc expects a quoted .yhl path"); break; }
             size_t path_length = strlen(path.as.string);
             if (path_length <= 4 || (strcmp(path.as.string + path_length - 4, ".yhl") != 0 && strcmp(path.as.string + path_length - 4, ".hly") != 0)) {
-                report_error_at(stmt->line, stmt->column, "!#libinc imports must name a .yhl Header Library Y file");
+                report_error_at(stmt->line, stmt->column, "!#hdinc imports must name a .yhl Header Library Y file");
                 break;
             }
             char *source = read_entire_file(path.as.string, NULL);
@@ -2305,11 +2305,11 @@ static Result execute(Stmt *stmt, Env *env) {
             break;
         }
         case S_LABEL:
-            if (!env_has_entry(env, "oxy")) report_error_at(stmt->line, stmt->column, "labels require !#entryuse <oxy.yhl>");
+            if (!env_has_entry(env, "oxy")) report_error_at(stmt->line, stmt->column, "labels require !#hdinc <oxy.yhl>");
             else return execute_list(stmt->as.label.body, env);
             break;
         case S_GOTO:
-            if (!env_has_entry(env, "oxy")) report_error_at(stmt->line, stmt->column, "oxy jumps require !#entryuse <oxy.yhl>");
+            if (!env_has_entry(env, "oxy")) report_error_at(stmt->line, stmt->column, "oxy jumps require !#hdinc <oxy.yhl>");
             else return (Result){ .jump = stmt->as.goto_name };
             break;
         case S_FUNCTION: {

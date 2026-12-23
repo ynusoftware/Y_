@@ -7,7 +7,7 @@ output="$(mktemp)"
 errors="$(mktemp)"
 trap 'rm -f "$source_file" "$output" "$errors"; rm -rf "$temp_dir"' EXIT
 cat > "$source_file" <<EOF
-!#entryuse <ytdio.hly>;
+!#hdinc <ytdio.yhl>;
 dodef main() {
 stash path = "$data_file";
 writescrn >^ fileexists(path);

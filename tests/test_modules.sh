@@ -19,7 +19,7 @@ export add;
 export label;
 EOF
 cat > "$source_file" <<EOF
-!#entryuse <ytdio.hly>;
+!#hdinc <ytdio.yhl>;
 import "$module_file" as utilities;
 dodef main() {
     writescrn >^ tableget(utilities, "label")();
@@ -37,7 +37,7 @@ if [ "$(cat "$output")" != "$expected" ]; then
     exit 1
 fi
 cat > "$source_file" <<EOF
-!#entryuse <ytdio.hly>;
+!#hdinc <ytdio.yhl>;
 import "$module_file" as utilities;
 dodef main() {
     writescrn >^ tableget(utilities, "missing");

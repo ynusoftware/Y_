@@ -7,7 +7,7 @@ errors="$(mktemp)"
 trap 'rm -f "$source_file" "$output" "$errors"' EXIT
 
 cat > "$source_file" <<'EOF'
-!#entryuse <ytdio.hly>;
+!#hdinc <ytdio.hly>;
 dodef main() {
 !#integ r == 8;
 lpdo(!#integ t == 4; t < r; t+) {
@@ -51,8 +51,8 @@ echo "PASS: lpdo supports typed integer/decimal initialization, conditions, and 
 
 # Existing-variable lpdo, numeric input, and string interpolation.
 cat > "$source_file" <<'EOF'
-!#entryuse <ytdio.hly>;
-!#entryuse <ytderr.hly>;
+!#hdinc <ytdio.hly>;
+!#hdinc <ytderr.hly>;
 dodef main() {
 stash val = !#inptype("Enter any Number:");
 !#integ n == 4;
