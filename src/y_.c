@@ -276,14 +276,14 @@ static void tokenize(Parser *parser, const char *source) {
             }
             if (directive_length == 8 && strncmp(start, "entryuse", 8) == 0) {
                 while (*cursor == ' ' || *cursor == '\t') ++cursor;
-                if (*cursor != '<') { report_error(line, "expected '<entry.hly>' after !#entryuse"); break; }
+                if (*cursor != '<') { report_error(line, "expected '<entry.yhl>' after !#entryuse"); break; }
                 ++cursor;
                 const char *path_start = cursor;
                 while (*cursor && *cursor != '>' && *cursor != '\n') ++cursor;
                 size_t path_length = (size_t)(cursor - path_start);
                 if (*cursor != '>' || path_length <= 4 ||
-                    strncmp(path_start + path_length - 4, ".hly", 4) != 0) {
-                    report_error(line, "!#entryuse requires a non-empty .hly entry name inside '<' and '>'");
+                    (strncmp(path_start + path_length - 4, ".yhl", 4) != 0 && strncmp(path_start + path_length - 4, ".hly", 4) != 0)) {
+                    report_error(line, "!#entryuse requires a non-empty .yhl entry name inside '<' and '>'");
                     break;
                 }
                 token.kind = T_ENTRYUSE;
@@ -328,12 +328,12 @@ static void tokenize(Parser *parser, const char *source) {
                 break;
             }
             while (*cursor == ' ' || *cursor == '\t') ++cursor;
-            if (*cursor != '%') { report_error(line, "expected '%' before embedded .hly library path"); break; }
+            if (*cursor != '%') { report_error(line, "expected '%' before embedded .yhl library path"); break; }
             ++cursor;
             const char *path_start = cursor;
             while (*cursor && *cursor != '%' && *cursor != '\n') ++cursor;
             if (*cursor != '%' || cursor == path_start) {
-                report_error(line, "expected a non-empty .hly path between '%' markers");
+                report_error(line, "expected a non-empty .yhl path between '%' markers");
                 break;
             }
             token.kind = T_EMBEDDED_LIBRARY;
@@ -759,7 +759,7 @@ static Stmt *parse_block_mode(Parser *p, bool stop_at_else, bool stop_at_try) {
         } else if (match_keyword(p, "import")) {
             stmt = new_stmt(S_IMPORT, start.line, start.column);
             Token path = *peek(p);
-            if (!expect(p, T_STRING, "expected a quoted .ysrc module path after import")) {
+            if (!expect(p, T_STRING, "expected a quoted .yf module path after import")) {
                 if (check_only) { synchronize_parser(p); continue; }
                 break;
             }
@@ -880,8 +880,76 @@ static char *entry_basename(const char *path) {
     if (windows_base) base = windows_base + 1;
 #endif
     size_t length = strlen(base);
-    if (length <= 4 || strcmp(base + length - 4, ".hly") != 0) return NULL;
+    if (length <= 4 || (strcmp(base + length - 4, ".yhl") != 0 && strcmp(base + length - 4, ".hly") != 0)) return NULL;
     return copy_range(base, length - 4);
+}
+
+static bool local_include_enabled;
+
+void y_program_set_local_include(int enabled) {
+    local_include_enabled = enabled != 0;
+}
+
+static char *read_entry_file(const char *path) {
+    FILE *file = fopen(path, "rb");
+    if (!file) return NULL;
+    if (fseek(file, 0, SEEK_END) != 0) { fclose(file); return NULL; }
+    long length = ftell(file);
+    if (length < 0 || fseek(file, 0, SEEK_SET) != 0) { fclose(file); return NULL; }
+    char *contents = malloc((size_t)length + 1);
+    if (!contents) { fclose(file); return NULL; }
+    size_t got = fread(contents, 1, (size_t)length, file);
+    if (got != (size_t)length || ferror(file)) {
+        free(contents); fclose(file); return NULL;
+    }
+    contents[got] = '\0';
+    fclose(file);
+    return contents;
+}
+
+static char *load_external_entry(const char *requested, char **resolved_path) {
+    *resolved_path = NULL;
+    const char *base = strrchr(requested, '/');
+#ifdef _WIN32
+    const char *back = strrchr(requested, '\\');
+    if (!base || (back && back > base)) base = back;
+#endif
+    base = base ? base + 1 : requested;
+    size_t n = strlen(base);
+    if (n <= 4 || (strcmp(base + n - 4, ".yhl") != 0 && strcmp(base + n - 4, ".hly") != 0) ||
+        strcmp(base, ".hly") == 0 || strstr(base, "..") != NULL)
+        return NULL;
+
+    char *candidate = NULL;
+    char *contents = NULL;
+    if (local_include_enabled && active_path && active_path[0] != '<') {
+        const char *slash = strrchr(active_path, '/');
+#ifdef _WIN32
+        const char *backslash = strrchr(active_path, '\\');
+        if (!slash || (backslash && backslash > slash)) slash = backslash;
+#endif
+        size_t dirlen = slash ? (size_t)(slash - active_path) : 1;
+        const char *dir = slash ? active_path : ".";
+        size_t needed = dirlen + sizeof("/yinclude/") + n + 1;
+        candidate = malloc(needed);
+        if (candidate) {
+            snprintf(candidate, needed, "%.*s/yinclude/%s", (int)dirlen, dir, base);
+            contents = read_entry_file(candidate);
+            if (contents) { *resolved_path = candidate; return contents; }
+            free(candidate);
+        }
+    }
+    {
+        size_t needed = sizeof("/usr/yinclude/") + n;
+        candidate = malloc(needed);
+        if (candidate) {
+            snprintf(candidate, needed, "/usr/yinclude/%s", base);
+            contents = read_entry_file(candidate);
+            if (contents) { *resolved_path = candidate; return contents; }
+            free(candidate);
+        }
+    }
+    return NULL;
 }
 
 static Value nil_value(void) { return (Value){ .kind = V_NIL }; }
@@ -973,7 +1041,7 @@ static void analyze_statements(Stmt *stmt, Env *scope) {
                 break;
             case S_ERROR_OUTPUT:
                 if (!env_has_entry(scope, "ytderr"))
-                    report_error_at(s->line, s->column, "errstate requires !#entryuse <ytderr.hly>");
+                    report_error_at(s->line, s->column, "errstate requires !#entryuse <ytderr.yhl>");
                 analyze_expression(s->as.expression, scope);
                 break;
             case S_MEMORY:
@@ -985,11 +1053,11 @@ static void analyze_statements(Stmt *stmt, Env *scope) {
                 analyze_expression(s->as.expression, scope);
                 break;
             case S_LABEL:
-                if (!env_has_entry(scope, "oxy")) report_error_at(s->line, s->column, "labels require !#entryuse <oxy.hly>");
+                if (!env_has_entry(scope, "oxy")) report_error_at(s->line, s->column, "labels require !#entryuse <oxy.yhl>");
                 analyze_statements(s->as.label.body, scope);
                 break;
             case S_GOTO:
-                if (!env_has_entry(scope, "oxy")) report_error_at(s->line, s->column, "oxy jumps require !#entryuse <oxy.hly>");
+                if (!env_has_entry(scope, "oxy")) report_error_at(s->line, s->column, "oxy jumps require !#entryuse <oxy.yhl>");
                 break;
             case S_FUNCTION: {
                 Env *function_scope = new_env(scope);
@@ -1051,19 +1119,25 @@ static void analyze_statements(Stmt *stmt, Env *scope) {
             case S_ENTRYUSE: {
                 char *name = entry_basename(s->as.entry_library);
                 const char *entry_source = name ? y_embedded_library(name) : NULL;
+                char *resolved_path = NULL;
+                char *external_source = NULL;
+                bool embedded = entry_source != NULL;
+                if (!entry_source) {
+                    external_source = load_external_entry(s->as.entry_library, &resolved_path);
+                    entry_source = external_source;
+                }
                 if (!entry_source) {
                     char message[256];
-                    snprintf(message, sizeof(message), "unknown embedded entry '%s'", s->as.entry_library);
+                    snprintf(message, sizeof(message), "cannot find entry '%s' in enabled include directories or /usr/yinclude", s->as.entry_library);
                     report_error_at(s->line, s->column, message);
-                } else {
+                } else if (embedded) {
                     bool already_enabled = env_has_entry(scope, name);
                     if (strcmp(name, "ytdio") == 0) scope->entry_ytdio = true;
                     if (strcmp(name, "ytderr") == 0) scope->entry_ytderr = true;
                     if (strcmp(name, "oxy") == 0) scope->entry_oxy = true;
-                    if (!already_enabled)
-                        run_source(entry_source, name, scope);
-                }
-                free(name);
+                    if (!already_enabled) run_source(entry_source, name, scope);
+                } else run_source(entry_source, resolved_path, scope);
+                free(external_source); free(resolved_path); free(name);
                 break;
             }
             case S_EMBEDDED_INCLUDE: case S_BREAK:
@@ -1096,11 +1170,11 @@ static void analyze_expression(Expr *expr, Env *scope) {
             if (expr->as.call.callee && expr->as.call.callee->kind == E_VARIABLE) {
                 const char *name = expr->as.call.callee->as.name;
                 if (strcmp(name, "input") == 0 && !env_has_entry(scope, "ytdio"))
-                    report_error_at(expr->line, expr->column, "!#inptype requires !#entryuse <ytdio.hly>");
+                    report_error_at(expr->line, expr->column, "!#inptype requires !#entryuse <ytdio.yhl>");
                 if (strcmp(name, "writescrn") == 0 && !env_has_entry(scope, "ytdio"))
-                    report_error_at(expr->line, expr->column, "writescrn requires !#entryuse <ytdio.hly>");
+                    report_error_at(expr->line, expr->column, "writescrn requires !#entryuse <ytdio.yhl>");
                 if (strcmp(name, "y_console_write") == 0 && !env_has_entry(scope, "ytdio"))
-                    report_error_at(expr->line, expr->column, "y_console_write requires !#entryuse <ytdio.hly>");
+                    report_error_at(expr->line, expr->column, "y_console_write requires !#entryuse <ytdio.yhl>");
                 if (strcmp(name, "writescrn") != 0 && !is_builtin_name(name) && !find_value(scope, name)) {
                     char message[256];
                     snprintf(message, sizeof(message), "call to undefined function '%s'", name);
@@ -1436,7 +1510,7 @@ static Value call_function(Expr *expr, Env *env) {
             }
         } else if (strcmp(name, "y_console_write") == 0) {
             if (!env_has_entry(env, "ytdio")) {
-                report_error_at(expr->line, expr->column, "y_console_write requires !#entryuse <ytdio.hly>");
+                report_error_at(expr->line, expr->column, "y_console_write requires !#entryuse <ytdio.yhl>");
             } else if (expr->as.call.count != 1) {
                 report_error_at(expr->line, expr->column, "y_console_write expects exactly one value");
             } else {
@@ -1448,7 +1522,7 @@ static Value call_function(Expr *expr, Env *env) {
             }
         } else if (strcmp(name, "input") == 0) {
             if (!env_has_entry(env, "ytdio"))
-                report_error_at(expr->line, expr->column, "!#inptype requires !#entryuse <ytdio.hly>");
+                report_error_at(expr->line, expr->column, "!#inptype requires !#entryuse <ytdio.yhl>");
             else if (expr->as.call.count > 1) report_error_at(expr->line, expr->column, "input expects zero arguments or one prompt string");
             else if (expr->as.call.count == 1 && args[0].kind != V_STRING) report_error_at(expr->line, expr->column, "input prompt must be a string");
             else {
@@ -2073,7 +2147,7 @@ static Result execute(Stmt *stmt, Env *env) {
             break;
         case S_ERROR_OUTPUT:
             if (!env_has_entry(env, "ytderr"))
-                report_error_at(stmt->line, stmt->column, "errstate requires !#entryuse <ytderr.hly>");
+                report_error_at(stmt->line, stmt->column, "errstate requires !#entryuse <ytderr.yhl>");
             else { write_value(stderr, evaluate(stmt->as.expression, env)); fputc('\n', stderr); }
             break;
         case S_MEMORY: {
@@ -2089,8 +2163,8 @@ static Result execute(Stmt *stmt, Env *env) {
         }
         case S_IMPORT: {
             size_t path_length = strlen(stmt->as.import_stmt.path);
-            if (path_length <= 5 || strcmp(stmt->as.import_stmt.path + path_length - 5, ".ysrc") != 0) {
-                report_error_at(stmt->line, stmt->column, "import expects a .ysrc module path");
+            if (path_length < 3 || (strcmp(stmt->as.import_stmt.path + path_length - 3, ".yf") != 0 && (path_length <= 5 || strcmp(stmt->as.import_stmt.path + path_length - 5, ".ysrc") != 0))) {
+                report_error_at(stmt->line, stmt->column, "import expects a .yf module path");
                 break;
             }
             char *module_source = read_entire_file(stmt->as.import_stmt.path, NULL);
@@ -2150,10 +2224,10 @@ static Result execute(Stmt *stmt, Env *env) {
         }
         case S_INCLUDE: {
             Value path = evaluate(stmt->as.expression, env);
-            if (path.kind != V_STRING) { report_error_at(stmt->line, stmt->column, "!#libinc expects a quoted .hly path"); break; }
+            if (path.kind != V_STRING) { report_error_at(stmt->line, stmt->column, "!#libinc expects a quoted .yhl path"); break; }
             size_t path_length = strlen(path.as.string);
-            if (path_length <= 4 || strcmp(path.as.string + path_length - 4, ".hly") != 0) {
-                report_error_at(stmt->line, stmt->column, "!#libinc imports must name a .hly Header Library Y file");
+            if (path_length <= 4 || (strcmp(path.as.string + path_length - 4, ".yhl") != 0 && strcmp(path.as.string + path_length - 4, ".hly") != 0)) {
+                report_error_at(stmt->line, stmt->column, "!#libinc imports must name a .yhl Header Library Y file");
                 break;
             }
             char *source = read_entire_file(path.as.string, NULL);
@@ -2164,16 +2238,25 @@ static Result execute(Stmt *stmt, Env *env) {
         case S_ENTRYUSE: {
             char *name = entry_basename(stmt->as.entry_library);
             const char *source = name ? y_embedded_library(name) : NULL;
+            char *resolved_path = NULL;
+            char *external_source = NULL;
+            bool embedded = source != NULL;
+            if (!source) {
+                external_source = load_external_entry(stmt->as.entry_library, &resolved_path);
+                source = external_source;
+            }
             if (!source) {
                 char message[256];
-                snprintf(message, sizeof(message), "unknown embedded entry '%s'", stmt->as.entry_library);
+                snprintf(message, sizeof(message), "cannot find entry '%s' in enabled include directories or /usr/yinclude", stmt->as.entry_library);
                 report_error_at(stmt->line, stmt->column, message);
-            } else if (run_source(source, name, env)) {
-                if (strcmp(name, "ytdio") == 0) env->entry_ytdio = true;
-                if (strcmp(name, "ytderr") == 0) env->entry_ytderr = true;
-                if (strcmp(name, "oxy") == 0) env->entry_oxy = true;
-            }
-            free(name);
+            } else if (embedded) {
+                if (run_source(source, name, env)) {
+                    if (strcmp(name, "ytdio") == 0) env->entry_ytdio = true;
+                    if (strcmp(name, "ytderr") == 0) env->entry_ytderr = true;
+                    if (strcmp(name, "oxy") == 0) env->entry_oxy = true;
+                }
+            } else run_source(source, resolved_path, env);
+            free(external_source); free(resolved_path); free(name);
             break;
         }
         case S_EMBEDDED_INCLUDE: {
@@ -2181,8 +2264,8 @@ static Result execute(Stmt *stmt, Env *env) {
             const char *filename = strrchr(path, '/');
             filename = filename ? filename + 1 : path;
             size_t filename_length = strlen(filename);
-            if (filename_length <= 4 || strcmp(filename + filename_length - 4, ".hly") != 0) {
-                report_error_at(stmt->line, stmt->column, "embedded imports must name a .hly file");
+            if (filename_length <= 4 || (strcmp(filename + filename_length - 4, ".yhl") != 0 && strcmp(filename + filename_length - 4, ".hly") != 0)) {
+                report_error_at(stmt->line, stmt->column, "embedded imports must name a .yhl file");
                 break;
             }
             char *library_name = copy_range(filename, filename_length - 4);
@@ -2222,11 +2305,11 @@ static Result execute(Stmt *stmt, Env *env) {
             break;
         }
         case S_LABEL:
-            if (!env_has_entry(env, "oxy")) report_error_at(stmt->line, stmt->column, "labels require !#entryuse <oxy.hly>");
+            if (!env_has_entry(env, "oxy")) report_error_at(stmt->line, stmt->column, "labels require !#entryuse <oxy.yhl>");
             else return execute_list(stmt->as.label.body, env);
             break;
         case S_GOTO:
-            if (!env_has_entry(env, "oxy")) report_error_at(stmt->line, stmt->column, "oxy jumps require !#entryuse <oxy.hly>");
+            if (!env_has_entry(env, "oxy")) report_error_at(stmt->line, stmt->column, "oxy jumps require !#entryuse <oxy.yhl>");
             else return (Result){ .jump = stmt->as.goto_name };
             break;
         case S_FUNCTION: {
@@ -2931,7 +3014,7 @@ int y_program_main(int argc, char **argv) {
         strcmp(argv[3], "-o") == 0)
         return compile_bytecode_file(argv[2], argv[4]);
     if (argc > 2) {
-        fprintf(stderr, "usage: %s [--version | script.ysrc | program.ybc | --compile-bytecode source.ysrc -o output.ybc]\\n", argv[0]);
+        fprintf(stderr, "usage: %s [--version | script.yf | program.ybc | --compile-bytecode source.yf -o output.ybc]\\n", argv[0]);
         return 2;
     }
     if (argc == 2) {

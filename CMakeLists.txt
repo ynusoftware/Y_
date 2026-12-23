@@ -14,7 +14,7 @@ file(GLOB_RECURSE HLY_LIBRARIES
     CONFIGURE_DEPENDS
     LIST_DIRECTORIES false
     RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}"
-    "${CMAKE_CURRENT_SOURCE_DIR}/*.hly"
+    "${CMAKE_CURRENT_SOURCE_DIR}/*.hly" "${CMAKE_CURRENT_SOURCE_DIR}/*.yhl"
 )
 list(FILTER HLY_LIBRARIES EXCLUDE REGEX "(^|/)\\.git(/|$)")
 list(FILTER HLY_LIBRARIES EXCLUDE REGEX "(^|/)(build|cmake-build[^/]*)/")
@@ -66,7 +66,7 @@ target_compile_options(gyy PRIVATE -Wall -Wextra -Wpedantic)
 
 install(TARGETS ylang gyy RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 install(FILES include/y_module.h DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
-install(DIRECTORY yinclude/ DESTINATION "yinclude" FILES_MATCHING PATTERN "*.hly")
+install(DIRECTORY yinclude/ DESTINATION "yinclude" FILES_MATCHING PATTERN "*.hly" PATTERN "*.yhl")
 
 set(CPACK_PACKAGE_NAME "y-language")
 set(CPACK_PACKAGE_VENDOR "Y_ Project")

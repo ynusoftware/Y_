@@ -2,15 +2,15 @@
 set -eu
 
 output="$(mktemp)"
-bad_source="$(mktemp --suffix=.ysrc)"
+bad_source="$(mktemp --suffix=.yf)"
 trap 'rm -f "$output" "$bad_source"' EXIT
 
-if ! ./gyy --check tests/timeo.ysrc; then
+if ! ./gyy --check tests/timeo.yf; then
     echo "FAIL: gyy --check rejected the timeo builtin"
     exit 1
 fi
 
-if ! ./ylang tests/timeo.ysrc >"$output"; then
+if ! ./ylang tests/timeo.yf >"$output"; then
     cat "$output"
     echo "FAIL: timeo did not execute successfully"
     exit 1

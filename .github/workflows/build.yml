@@ -56,12 +56,12 @@ jobs:
         run: make test-install
       - name: Check and compile a Y_ program
         run: |
-          ./gyy --check examples/modern.ysrc
-          ./gyy examples/modern.ysrc --optimize=2 --warn-all -o build/modern
+          ./gyy --check examples/modern.yf
+          ./gyy examples/modern.yf --optimize=2 --warn-all -o build/modern
           ./build/modern
-          ./gyy examples/modern.ysrc -c -o build/modern-module.o
+          ./gyy examples/modern.yf -c -o build/modern-module.o
           test -f build/modern-module.o
           ./gyy build/modern-module.o -o build/modern-object-linked
           ./build/modern-object-linked
-          ./gyy --module examples/interop_module.ysrc -o build/interop_module.ysrm
+          ./gyy --module examples/interop_module.yf -o build/interop_module.ysrm
           test -f build/interop_module.ysrm

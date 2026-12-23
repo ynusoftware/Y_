@@ -1,5 +1,5 @@
-!#entryuse <ytdio.hly>;
-!#entryuse <ytderr.hly>;
+!#entryuse <ytdio.yhl>;
+!#entryuse <ytderr.yhl>;
 define graph_lining(x, y, z) {
     writescrn >^ xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx;
     writescrn >^ xxxxxyyyxxxxyyyyyyxxxxxxxyyyyyyxxxx;

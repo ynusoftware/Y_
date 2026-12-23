@@ -34,9 +34,9 @@
 
 static void usage(FILE *f) {
     fputs("gyy - Y_ native compiler (Clang backend)\n"
-          "Usage: " DRIVER_NAME " <main.ysrc> [module.ysrc|module.hly|module.yaq ...] [options]\n"
+          "Usage: " DRIVER_NAME " <main.yf> [module.yf|module.yhl|module.yaq ...] [options]\n"
           "       " DRIVER_NAME " <input.ll> [-o output] [-O0|-O1|-O2|-O3]\n"
-          "Options: --check, -c, -o FILE, " COMPILER_OPTION " PATH, -O0..-O3, -Wall, -Wextra,\n"
+          "Options: --check, -c, -o FILE, " COMPILER_OPTION " PATH, -Icld, -O0..-O3, -Wall, -Wextra,\n"
           "         --optimize=0..3, --warn-all, --warn-extra, --debug-info,\n"
           "         --module builds a loadable Y_ module (.ysrm); -c emits a relocatable object file\n"
           "         -Wpedantic, -Werror, -Wno-WARNING, -Werror=WARNING, -g\n"
@@ -129,10 +129,10 @@ static int write_c_string(FILE*f,const char*s) {
         if(fprintf(f,"\\%03o",(unsigned)*p)<0)return 0;
     return fputc('"',f)!=EOF;
 }
-static int wrapper_file(const char*path,char **sources,char **inputs,size_t count,size_t entry,int is_module) {
+static int wrapper_file(const char*path,char **sources,char **inputs,size_t count,size_t entry,int is_module,int local_includes) {
     FILE*f=fopen(path,"wb");
     if(!f){fprintf(stderr,"gyy: error: cannot create %s: %s\n",path,strerror(errno));return 0;}
-    int ok=fputs("#include \"y_.h\"\n#include <stddef.h>\n",f)>=0;
+    int ok=fprintf(f,"#include \"y_.h\"\n#include <stddef.h>\n#define LOCAL_INCLUDE_FLAG %d\n",local_includes)>=0;
     for(size_t i=0;i<count&&ok;++i)
         ok=fprintf(f,"static const char y_source_%lu[] = ",(unsigned long)i)>=0
             &&write_c_string(f,sources[i])&&fputs(";\n",f)>=0;
@@ -144,10 +144,10 @@ static int wrapper_file(const char*path,char **sources,char **inputs,size_t coun
         ok = fputs("};\n#ifdef _WIN32\n#define Y_MODULE_EXPORT __declspec(dllexport)\n#else\n#define Y_MODULE_EXPORT __attribute__((visibility(\"default\")))\n#endif\n", f) >= 0;
         if (ok) ok = fputs("Y_MODULE_EXPORT unsigned int y_module_abi_version(void) { return 1u; }\nY_MODULE_EXPORT const char *y_module_name(void) { return ", f) >= 0
             && write_c_string(f, inputs[entry])
-            && fputs("; }\nY_MODULE_EXPORT int y_module_run(void) { return y_program_run_sources(y_sources, y_paths, ", f) >= 0
+            && fputs("; }\nY_MODULE_EXPORT int y_module_run(void) { y_program_set_local_include(LOCAL_INCLUDE_FLAG); return y_program_run_sources(y_sources, y_paths, ", f) >= 0
             && fprintf(f, "%lu, %lu); }\n", (unsigned long)count, (unsigned long)entry) >= 0;
     } else if (ok) {
-        ok = fprintf(f,"};\nint main(void) { return y_program_run_sources(y_sources, y_paths, %lu, %lu); }\n",
+        ok = fprintf(f,"};\nint main(void) { y_program_set_local_include(LOCAL_INCLUDE_FLAG); return y_program_run_sources(y_sources, y_paths, %lu, %lu); }\n",
                      (unsigned long)count,(unsigned long)entry)>=0;
     }
     if(fclose(f))ok=0;
@@ -169,7 +169,7 @@ static int run(char *const argv[]) {
     return (int)status;
 #endif
 }
-static int check_sources(char **inputs, size_t count) {
+static int check_sources(char **inputs, size_t count, int local_includes) {
     char *owned[MAX_INPUTS] = {0};
     const char *sources[MAX_INPUTS];
     const char *paths[MAX_INPUTS];
@@ -179,23 +179,24 @@ static int check_sources(char **inputs, size_t count) {
             fprintf(stderr, "gyy: error: --check accepts Y_ source files, not '%s'\n", inputs[i]);
             goto fail;
         }
-        if (!has_extension(inputs[i], ".ysrc") &&
-            !has_extension(inputs[i], ".hly") &&
+        if (!has_extension(inputs[i], ".yf") && !has_extension(inputs[i], ".ysrc") &&
+            !has_extension(inputs[i], ".yhl") && !has_extension(inputs[i], ".hly") &&
             !has_extension(inputs[i], ".yaq")) {
             fprintf(stderr, "gyy: error: unsupported source file '%s' for --check\n", inputs[i]);
             goto fail;
         }
-        if (entry == SIZE_MAX && has_extension(inputs[i], ".ysrc")) entry = i;
+        if (entry == SIZE_MAX && (has_extension(inputs[i], ".yf") || has_extension(inputs[i], ".ysrc"))) entry = i;
         owned[i] = read_source(inputs[i]);
         if (!owned[i]) goto fail;
         sources[i] = owned[i];
         paths[i] = inputs[i];
     }
     if (entry == SIZE_MAX) {
-        fputs("gyy: error: --check requires at least one .ysrc entry file\n", stderr);
+        fputs("gyy: error: --check requires at least one .yf entry file\n", stderr);
         goto fail;
     }
     {
+        y_program_set_local_include(local_includes);
         int result = y_program_check_sources(sources, paths, count, entry);
         for (size_t i = 0; i < count; ++i) free(owned[i]);
         return result;
@@ -206,17 +207,18 @@ fail:
 }
 
 static int compile(const char*clang,const char*out,const char*opt,char **inputs,
-                   size_t count,int is_ir,int compile_only,int is_module,const char **warnings,size_t warning_count,int debug) {
+                   size_t count,int is_ir,int compile_only,int is_module,const char **warnings,size_t warning_count,int debug,int local_includes) {
     char *sources[MAX_INPUTS]={0};
     char *wrapper=NULL;
     size_t entry=0;
     if(!is_ir) {
         size_t main_count=0;
-        for(size_t i=0;i<count;++i) if(has_extension(inputs[i],".ysrc")){if(main_count==0)entry=i;++main_count;}
-        if(main_count==0){fputs("gyy: error: expected at least one .ysrc entry file\n",stderr);return 2;}
+        for(size_t i=0;i<count;++i) if(has_extension(inputs[i],".yf")||has_extension(inputs[i],".ysrc")){if(main_count==0)entry=i;++main_count;}
+        if(main_count==0){fputs("gyy: error: expected at least one .yf entry file\n",stderr);return 2;}
         for(size_t i=0;i<count;++i){sources[i]=read_source(inputs[i]);if(!sources[i])goto fail;}
         const char *source_paths[MAX_INPUTS];
         for(size_t i=0;i<count;++i) source_paths[i]=inputs[i];
+        y_program_set_local_include(local_includes);
         int diagnostics=y_program_check_sources((const char *const *)sources,source_paths,count,entry);
         if(diagnostics!=0) {
             for(size_t i=0;i<count;++i) free(sources[i]);
@@ -227,7 +229,7 @@ static int compile(const char*clang,const char*out,const char*opt,char **inputs,
         size_t n=strlen(out)+16;wrapper=malloc(n);
         if(!wrapper){fprintf(stderr,"gyy: error: out of memory\n");goto fail;}
         snprintf(wrapper,n,"%s.gyy.c",out);
-        if(!wrapper_file(wrapper,sources,inputs,count,entry,is_module))goto fail;
+        if(!wrapper_file(wrapper,sources,inputs,count,entry,is_module,local_includes))goto fail;
     }
     char *inc=find_runtime_include();
     const char *runtime_archive = (!is_ir && !compile_only) ? find_runtime_archive() : NULL;
@@ -267,7 +269,7 @@ fail:
 }
 int main(int argc,char**argv) {
     const char*clang=getenv(DEFAULT_COMPILER_ENV),*opt="-O0",*outarg=NULL;
-    char *inputs[MAX_INPUTS];size_t count=0;int check_only=0,compile_only=0,is_module=0;
+    char *inputs[MAX_INPUTS];size_t count=0;int check_only=0,compile_only=0,is_module=0,local_includes=0;
     const char *warnings[MAX_FLAGS];size_t warning_count=0;int debug=0;
     if(!clang||!*clang)clang=DEFAULT_COMPILER;
     for(int i=1;i<argc;++i) {
@@ -276,6 +278,7 @@ int main(int argc,char**argv) {
         else if(!strcmp(argv[i],"--check"))check_only=1;
         else if(!strcmp(argv[i],"-c"))compile_only=1;
         else if(!strcmp(argv[i],"--module"))is_module=1;
+        else if(!strcmp(argv[i],"-Icld"))local_includes=1;
         else if(!strcmp(argv[i],"-o")){if(++i>=argc){fputs("gyy: error: missing filename after -o\n",stderr);return 2;}outarg=argv[i];}
         else if(!strcmp(argv[i],COMPILER_OPTION)){if(++i>=argc){fputs("gyy: error: missing path after --clang\n",stderr);return 2;}clang=argv[i];}
         else if(!strncmp(argv[i],"-O",2)){if(strcmp(argv[i],"-O0")&&strcmp(argv[i],"-O1")&&strcmp(argv[i],"-O2")&&strcmp(argv[i],"-O3")){fprintf(stderr,"gyy: error: invalid optimization option '%s'\n",argv[i]);return 2;}opt=argv[i];}
@@ -290,7 +293,7 @@ int main(int argc,char**argv) {
         else if(argv[i][0]=='-'){fprintf(stderr,"gyy: error: unrecognized command-line option '%s'\n",argv[i]);return 2;}
         else {
             if(count==MAX_INPUTS){fputs("gyy: error: too many input files\n",stderr);return 2;}
-            if(!has_extension(argv[i],".ysrc")&&!has_extension(argv[i],".hly")&&!has_extension(argv[i],".yaq")&&!has_extension(argv[i],".ll")&&!has_extension(argv[i],".o")) {
+            if(!has_extension(argv[i],".yf")&&!has_extension(argv[i],".ysrc")&&!has_extension(argv[i],".yhl")&&!has_extension(argv[i],".hly")&&!has_extension(argv[i],".yaq")&&!has_extension(argv[i],".ll")&&!has_extension(argv[i],".o")) {
                 fprintf(stderr,"gyy: error: unsupported input file type '%s'\n",argv[i]);return 2;
             }
             inputs[count++]=argv[i];
@@ -327,12 +330,12 @@ int main(int argc,char**argv) {
     if(!is_ir) for(size_t i=0;i<count;++i) if(has_extension(inputs[i],".ll")) {
         fprintf(stderr,"gyy: error: cannot mix LLVM IR and Y_ source input '%s'\n",inputs[i]);return 2;
     }
-    if(check_only) return check_sources(inputs, count);
+    if(check_only) return check_sources(inputs, count, local_includes);
     char *owned=NULL;
     if(!outarg){owned=default_output(inputs[0]);outarg=owned; if (is_module && owned) { size_t n=strlen(owned)+6; char *mod=malloc(n); if(!mod){free(owned);return 2;} snprintf(mod,n,"%s.ysrm",owned); free(owned); owned=mod; outarg=owned; }}
     if(!outarg){fputs("gyy: error: unable to determine output filename\n",stderr);return 2;}
     if(is_module && !has_extension(outarg,".ysrm")){fputs("gyy: error: --module output must use the .ysrm extension\\n",stderr);free(owned);return 2;}
     if(compile_only&&!has_extension(outarg,".o")){size_t n=strlen(outarg)+3;char *obj=malloc(n);if(!obj){free(owned);return 2;}snprintf(obj,n,"%s.o",outarg);free(owned);owned=obj;outarg=owned;}
-    int result=compile(clang,outarg,opt,inputs,count,is_ir,compile_only,is_module,warnings,warning_count,debug);
+    int result=compile(clang,outarg,opt,inputs,count,is_ir,compile_only,is_module,warnings,warning_count,debug,local_includes);
     free(owned);return result;
 }

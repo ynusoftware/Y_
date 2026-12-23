@@ -1,13 +1,13 @@
 #!/bin/sh
 set -eu
 
-source_file="$(mktemp --suffix=.ysrc)"
+source_file="$(mktemp --suffix=.yf)"
 output="$(mktemp)"
 errors="$(mktemp)"
 trap 'rm -f "$source_file" "$output" "$errors"' EXIT
 
 cat > "$source_file" <<'EOF'
-!#entryuse <ytdio.hly>;
+!#entryuse <ytdio.yhl>;
 dodef main() {
 writescrn >^ "Hello from Y_!";
 stash inp = !#inptype "Enter name: ";
@@ -35,7 +35,7 @@ if ./gyy --check "$source_file" >"$output" 2>"$errors"; then
     echo "FAIL: gyy --check accepted writescrn without ytdio" >&2
     exit 1
 fi
-grep -q 'writescrn requires !#entryuse <ytdio.hly>' "$errors"
+grep -q 'writescrn requires !#entryuse <ytdio.yhl>' "$errors"
 
 cat > "$source_file" <<'EOF'
 
@@ -47,10 +47,10 @@ if ./gyy --check "$source_file" >"$output" 2>"$errors"; then
     echo "FAIL: gyy --check accepted !#inptype without ytdio" >&2
     exit 1
 fi
-grep -q '!#inptype requires !#entryuse <ytdio.hly>' "$errors"
+grep -q '!#inptype requires !#entryuse <ytdio.yhl>' "$errors"
 
 cat > "$source_file" <<'EOF'
-!#entryuse <ytderr.hly>;
+!#entryuse <ytderr.yhl>;
 dodef main() {
 errstate <^ "diagnostic";
 };
@@ -69,10 +69,10 @@ if ./gyy --check "$source_file" >"$output" 2>"$errors"; then
     echo "FAIL: gyy --check accepted errstate without ytderr" >&2
     exit 1
 fi
-grep -q 'errstate requires !#entryuse <ytderr.hly>' "$errors"
+grep -q 'errstate requires !#entryuse <ytderr.yhl>' "$errors"
 
 cat > "$source_file" <<'EOF'
-!#entryuse <not_an_entry.hly>;
+!#entryuse <not_an_entry.yhl>;
 dodef main() {
 
 };
@@ -81,10 +81,10 @@ if ./gyy --check "$source_file" >"$output" 2>"$errors"; then
     echo "FAIL: gyy --check accepted an unknown entry" >&2
     exit 1
 fi
-grep -q "unknown embedded entry 'not_an_entry.hly'" "$errors"
+grep -q 'cannot find entry' "$errors"
 
 cat > "$source_file" <<'EOF'
-!#entryuse <ytdio.hly>;
+!#entryuse <ytdio.yhl>;
 dodef main() {
 ytdio_print("helper output");
 stash entered = ytdio_read("Helper input: ");
@@ -102,7 +102,7 @@ if [ "$(cat "$output")" != "$expected" ]; then
 fi
 
 cat > "$source_file" <<'EOF'
-!#entryuse <ytderr.hly>;
+!#entryuse <ytderr.yhl>;
 dodef main() {
 ytderr_print("helper diagnostic");
 };
@@ -114,7 +114,7 @@ grep -qx 'helper diagnostic' "$errors"
 echo "PASS: ytdio/ytderr entry gating, input syntax, and unknown-entry diagnostics"
 
 cat > "$source_file" <<'EOF'
-!#entryuse <ytdio.hly>;
+!#entryuse <ytdio.yhl>;
 dodef main() {
 ytdio_write_success("ready");
 ytdio_write_two_column("key", "value");
@@ -132,12 +132,12 @@ if [ "$(cat "$output")" != "$expected" ]; then
 fi
 
 cat > "$source_file" <<'EOF'
-!#entryuse <ytderr.hly>;
+!#entryuse <ytderr.yhl>;
 dodef main() {
 ytderr_code("E_INPUT", "missing input");
 ytderr_report_argument_required("username");
 stash valid = ytderr_check_range(5, 1, 10, "count");
-stash prefix = ytderr_check_prefix("ytdio.hly", "ytdio", "entry");
+stash prefix = ytderr_check_prefix("ytdio.yhl", "ytdio", "entry");
 };
 EOF
 ./gyy --check "$source_file"

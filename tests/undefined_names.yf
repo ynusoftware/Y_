@@ -1,4 +1,4 @@
-!#entryuse <ytdio.hly>;
+!#entryuse <ytdio.yhl>;
 define show(value) {
     writescrn >^ value;
     writescrn >^ missing_inside_function;
