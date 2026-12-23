@@ -5,7 +5,7 @@ output="$(mktemp)"
 errors="$(mktemp)"
 trap 'rm -f "$source_file" "$output" "$errors"' EXIT
 cat > "$source_file" <<'EOF'
-!#entryuse <ytdio.hly>;
+!#hdinc <ytdio.hly>;
 dodef main() {
 stash outcome = "not-caught";
 attempt {
@@ -34,7 +34,7 @@ if [ "$(cat "$output")" != "$expected" ]; then
     exit 1
 fi
 cat > "$source_file" <<'EOF'
-!#entryuse <ytdio.hly>;
+!#hdinc <ytdio.hly>;
 dodef main() {
 attempt {
     raise("unhandled");
