@@ -1,6 +1,6 @@
 ## Advanced Y_ runtime utilities, using the existing Y_ vocabulary.
 
-!#entryuse <ytdio.hly>;
+!#entryuse <ytdio.yhl>;
 dodef main() {
 stash phrase = "Y_ keeps its identity";
 writescrn >^ "Original phrase: " .. phrase;
