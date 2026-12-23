@@ -3,7 +3,7 @@ set -eu
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT INT TERM
 cat > "$tmp/oxy_stat.yf" <<'Y_SOURCE'
-!#entryuse <oxy.yhl>;
+!#hdinc <oxy.yhl>;
 dodef main() {
     stash ticks = 0;
     again:- {
