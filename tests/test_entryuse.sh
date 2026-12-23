@@ -1,5 +1,5 @@
 #!/bin/sh
-set -eux
+set -eu
 
 source_file="$(mktemp --suffix=.yf)"
 output="$(mktemp)"
@@ -81,7 +81,7 @@ if ./gyy --check "$source_file" >"$output" 2>"$errors"; then
     echo "FAIL: gyy --check accepted an unknown entry" >&2
     exit 1
 fi
-grep -q 'unknown embedded entry' "$errors"
+grep -q 'cannot find entry' "$errors"
 
 cat > "$source_file" <<'EOF'
 !#entryuse <ytdio.yhl>;
