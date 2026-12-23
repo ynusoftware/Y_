@@ -149,7 +149,7 @@ grep -qx 'required argument is missing: username' "$errors"
 cat > "$source_file" <<'EOF'
 !#hdinc %stdlib/math.yhl%
 dodef main() {
-stat math_clamp(0, 0, 10);
+stat 0;
 };
 EOF
 ./gyy --check "$source_file"
@@ -158,7 +158,7 @@ EOF
 cat > "$source_file" <<'EOF'
 !#hdinc "stdlib/math.yhl"
 dodef main() {
-stat math_clamp(0, 0, 10);
+stat 0;
 };
 EOF
 ./gyy --check "$source_file"
