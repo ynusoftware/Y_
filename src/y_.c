@@ -884,6 +884,74 @@ static char *entry_basename(const char *path) {
     return copy_range(base, length - 4);
 }
 
+static bool local_include_enabled;
+
+void y_program_set_local_include(int enabled) {
+    local_include_enabled = enabled != 0;
+}
+
+static char *read_entry_file(const char *path) {
+    FILE *file = fopen(path, "rb");
+    if (!file) return NULL;
+    if (fseek(file, 0, SEEK_END) != 0) { fclose(file); return NULL; }
+    long length = ftell(file);
+    if (length < 0 || fseek(file, 0, SEEK_SET) != 0) { fclose(file); return NULL; }
+    char *contents = malloc((size_t)length + 1);
+    if (!contents) { fclose(file); return NULL; }
+    size_t got = fread(contents, 1, (size_t)length, file);
+    if (got != (size_t)length || ferror(file)) {
+        free(contents); fclose(file); return NULL;
+    }
+    contents[got] = '\0';
+    fclose(file);
+    return contents;
+}
+
+static char *load_external_entry(const char *requested, char **resolved_path) {
+    *resolved_path = NULL;
+    const char *base = strrchr(requested, '/');
+#ifdef _WIN32
+    const char *back = strrchr(requested, '\\');
+    if (!base || (back && back > base)) base = back;
+#endif
+    base = base ? base + 1 : requested;
+    size_t n = strlen(base);
+    if (n <= 4 || strcmp(base + n - 4, ".hly") != 0 ||
+        strcmp(base, ".hly") == 0 || strstr(base, "..") != NULL)
+        return NULL;
+
+    char *candidate = NULL;
+    char *contents = NULL;
+    if (local_include_enabled && active_path && active_path[0] != '<') {
+        const char *slash = strrchr(active_path, '/');
+#ifdef _WIN32
+        const char *backslash = strrchr(active_path, '\\');
+        if (!slash || (backslash && backslash > slash)) slash = backslash;
+#endif
+        size_t dirlen = slash ? (size_t)(slash - active_path) : 1;
+        const char *dir = slash ? active_path : ".";
+        size_t needed = dirlen + sizeof("/yinclude/") + n + 1;
+        candidate = malloc(needed);
+        if (candidate) {
+            snprintf(candidate, needed, "%.*s/yinclude/%s", (int)dirlen, dir, base);
+            contents = read_entry_file(candidate);
+            if (contents) { *resolved_path = candidate; return contents; }
+            free(candidate);
+        }
+    }
+    {
+        size_t needed = sizeof("/usr/yinclude/") + n;
+        candidate = malloc(needed);
+        if (candidate) {
+            snprintf(candidate, needed, "/usr/yinclude/%s", base);
+            contents = read_entry_file(candidate);
+            if (contents) { *resolved_path = candidate; return contents; }
+            free(candidate);
+        }
+    }
+    return NULL;
+}
+
 static Value nil_value(void) { return (Value){ .kind = V_NIL }; }
 
 static Value *find_value(Env *env, const char *name) {
@@ -1051,19 +1119,25 @@ static void analyze_statements(Stmt *stmt, Env *scope) {
             case S_ENTRYUSE: {
                 char *name = entry_basename(s->as.entry_library);
                 const char *entry_source = name ? y_embedded_library(name) : NULL;
+                char *resolved_path = NULL;
+                char *external_source = NULL;
+                bool embedded = entry_source != NULL;
+                if (!entry_source) {
+                    external_source = load_external_entry(s->as.entry_library, &resolved_path);
+                    entry_source = external_source;
+                }
                 if (!entry_source) {
                     char message[256];
-                    snprintf(message, sizeof(message), "unknown embedded entry '%s'", s->as.entry_library);
+                    snprintf(message, sizeof(message), "cannot find entry '%s' in enabled include directories or /usr/yinclude", s->as.entry_library);
                     report_error_at(s->line, s->column, message);
-                } else {
+                } else if (embedded) {
                     bool already_enabled = env_has_entry(scope, name);
                     if (strcmp(name, "ytdio") == 0) scope->entry_ytdio = true;
                     if (strcmp(name, "ytderr") == 0) scope->entry_ytderr = true;
                     if (strcmp(name, "oxy") == 0) scope->entry_oxy = true;
-                    if (!already_enabled)
-                        run_source(entry_source, name, scope);
-                }
-                free(name);
+                    if (!already_enabled) run_source(entry_source, name, scope);
+                } else run_source(entry_source, resolved_path, scope);
+                free(external_source); free(resolved_path); free(name);
                 break;
             }
             case S_EMBEDDED_INCLUDE: case S_BREAK:
@@ -2164,16 +2238,25 @@ static Result execute(Stmt *stmt, Env *env) {
         case S_ENTRYUSE: {
             char *name = entry_basename(stmt->as.entry_library);
             const char *source = name ? y_embedded_library(name) : NULL;
+            char *resolved_path = NULL;
+            char *external_source = NULL;
+            bool embedded = source != NULL;
+            if (!source) {
+                external_source = load_external_entry(stmt->as.entry_library, &resolved_path);
+                source = external_source;
+            }
             if (!source) {
                 char message[256];
-                snprintf(message, sizeof(message), "unknown embedded entry '%s'", stmt->as.entry_library);
+                snprintf(message, sizeof(message), "cannot find entry '%s' in enabled include directories or /usr/yinclude", stmt->as.entry_library);
                 report_error_at(stmt->line, stmt->column, message);
-            } else if (run_source(source, name, env)) {
-                if (strcmp(name, "ytdio") == 0) env->entry_ytdio = true;
-                if (strcmp(name, "ytderr") == 0) env->entry_ytderr = true;
-                if (strcmp(name, "oxy") == 0) env->entry_oxy = true;
-            }
-            free(name);
+            } else if (embedded) {
+                if (run_source(source, name, env)) {
+                    if (strcmp(name, "ytdio") == 0) env->entry_ytdio = true;
+                    if (strcmp(name, "ytderr") == 0) env->entry_ytderr = true;
+                    if (strcmp(name, "oxy") == 0) env->entry_oxy = true;
+                }
+            } else run_source(source, resolved_path, env);
+            free(external_source); free(resolved_path); free(name);
             break;
         }
         case S_EMBEDDED_INCLUDE: {
