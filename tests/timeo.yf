@@ -1,5 +1,5 @@
 $# This is a full-line Y_ comment
-!#entryuse <ytdio.hly>;
+!#entryuse <ytdio.yhl>;
 dodef main() {
 stash delay = 0.025; $# The duration can be a decimal stored in a variable
 timeo(delay);
