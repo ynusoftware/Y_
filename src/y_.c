@@ -304,7 +304,7 @@ static void tokenize(Parser *parser, const char *source) {
                 add_token(parser, token);
                 continue;
             }
-            if ((directive_length == 6 && strncmp(start, "libinc", 6) == 0) || (directive_length == 5 && strncmp(start, "hdinc", 5) == 0 && *cursor == '"' )) {
+            if ((directive_length == 6 && strncmp(start, "libinc", 6) == 0) || (directive_length == 5 && strncmp(start, "hdinc", 5) == 0 && cursor[strspn(cursor, " \\t")] == '"' )) {
                 token.kind = T_LIBINC;
                 token.text = copy_range(start, directive_length);
                 add_token(parser, token);
@@ -324,7 +324,7 @@ static void tokenize(Parser *parser, const char *source) {
                 continue;
             }
             if (!((directive_length == 6 && strncmp(start, "inclib", 6) == 0) || (directive_length == 5 && strncmp(start, "hdinc", 5) == 0))) {
-                report_error(line, "unknown directive; expected !#integ, !#decim, !#libinc, !#adeq, !#entryuse, or !#inclib");
+                report_error(line, "unknown directive; expected !#integ, !#decim, !#hdinc, or !#adeq");
                 break;
             }
             while (*cursor == ' ' || *cursor == '\t') ++cursor;
