@@ -25,7 +25,7 @@ test-bare-function-call: ylang gyy
 
 .PHONY: all clean libraries runtime FORCE test-block-syntax test-install test-diagnostics test-timeo test-lpdo test-file-io test-collections test-exceptions test-modules test-bytecode test-coroutines test-bytecode-format test-entryuse test-voidfunc test-auto-main test-oxy-stat install
 
-LIBRARY_FILES := $(shell find . -type f -name '*.hly' -not -path './.git/*' -not -path './build/*' | LC_ALL=C sort)
+LIBRARY_FILES := $(shell find . -type f \( -name '*.yhl' -o -name '*.hly' \) -not -path './.git/*' -not -path './build/*' | LC_ALL=C sort)
 EMBEDDER := build/embed_hly
 EMBEDDED_SOURCE := build/embedded_libraries.c
 RUNTIME_OBJECTS := build/y_runtime.o build/memory.o build/file_io.o build/embedded_libraries.o
