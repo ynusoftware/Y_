@@ -25,7 +25,7 @@ test-bare-function-call: ylang gyy
 
 .PHONY: all clean libraries runtime FORCE test-block-syntax test-install test-diagnostics test-timeo test-lpdo test-file-io test-collections test-exceptions test-modules test-bytecode test-coroutines test-bytecode-format test-entryuse test-voidfunc test-auto-main test-oxy-stat install
 
-LIBRARY_FILES := $(shell find . -type f \( -name '*.yhl' -o -name '*.hly' \) -not -path './.git/*' -not -path './build/*' | LC_ALL=C sort)
+LIBRARY_FILES := $(shell find . -type f \( -name '*.yhl' -o -name '*.yhl' \) -not -path './.git/*' -not -path './build/*' | LC_ALL=C sort)
 EMBEDDER := build/embed_hly
 EMBEDDED_SOURCE := build/embedded_libraries.c
 RUNTIME_OBJECTS := build/y_runtime.o build/memory.o build/file_io.o build/embedded_libraries.o
@@ -74,7 +74,7 @@ install: all
 	install -m 755 ylang gyy $(DESTDIR)$(BINDIR)/
 	install -m 644 $(RUNTIME_ARCHIVE) $(DESTDIR)$(Y_RUNTIME_DIR)/libyruntime.a
 	install -m 644 src/y_.h $(DESTDIR)$(Y_RUNTIME_INCLUDE_DIR)/y_.h
-	find yinclude -type f -name '*.hly' -exec install -m 644 {} $(DESTDIR)$(Y_INCLUDE_DIR)/ \;
+	find yinclude -type f -name '*.yhl' -exec install -m 644 {} $(DESTDIR)$(Y_INCLUDE_DIR)/ \;
 
 clean:
 	rm -f ylang y_ gyy $(EMBEDDER) $(EMBEDDED_SOURCE) $(RUNTIME_OBJECTS) $(RUNTIME_ARCHIVE)
@@ -129,14 +129,14 @@ test-install: all
 		$(MAKE) install DESTDIR="$$tmp"; \
 		test -x "$$tmp$(BINDIR)/ylang"; \
 		test -x "$$tmp$(BINDIR)/gyy"; \
-		test -f "$$tmp$(Y_INCLUDE_DIR)/ytdio.hly"; \
-		test -f "$tmp$(Y_INCLUDE_DIR)/ytderr.hly"; \
-		test -f "$tmp$(Y_INCLUDE_DIR)/oxy.hly"; \
+		test -f "$$tmp$(Y_INCLUDE_DIR)/ytdio.yhl"; \
+		test -f "$tmp$(Y_INCLUDE_DIR)/ytderr.yhl"; \
+		test -f "$tmp$(Y_INCLUDE_DIR)/oxy.yhl"; \
 		test -f "$$tmp$(Y_RUNTIME_DIR)/libyruntime.a"; \
 		test -f "$$tmp$(Y_RUNTIME_INCLUDE_DIR)/y_.h"; \
-		printf 'define external_probe() {\n writescrn >^ "external package works";\n};\n' > "$tmp$(Y_INCLUDE_DIR)/externalprobe.hly"; \
-		printf '!#entryuse <ytdio.hly>;\n!#entryuse <externalprobe.hly>;\ndodef main() { external_probe(); };\n' > "$tmp/probe.ysrc"; \
-		Y_INCLUDE_DIR="$tmp$(Y_INCLUDE_DIR)" Y_RUNTIME_ARCHIVE="$tmp$(Y_RUNTIME_DIR)/libyruntime.a" Y_RUNTIME_INCLUDE_DIR="$$tmp$(Y_RUNTIME_INCLUDE_DIR)" "$$tmp$(BINDIR)/gyy" "$$tmp/probe.ysrc" -o "$$tmp/probe"; \
+		printf 'define external_probe() {\n writescrn >^ "external package works";\n};\n' > "$tmp$(Y_INCLUDE_DIR)/externalprobe.yhl"; \
+		printf '!#entryuse <ytdio.yhl>;\n!#entryuse <externalprobe.yhl>;\ndodef main() { external_probe(); };\n' > "$tmp/probe.yf"; \
+		Y_INCLUDE_DIR="$tmp$(Y_INCLUDE_DIR)" Y_RUNTIME_ARCHIVE="$tmp$(Y_RUNTIME_DIR)/libyruntime.a" Y_RUNTIME_INCLUDE_DIR="$$tmp$(Y_RUNTIME_INCLUDE_DIR)" "$$tmp$(BINDIR)/gyy" "$$tmp/probe.yf" -o "$$tmp/probe"; \
 		Y_INCLUDE_DIR="$tmp$(Y_INCLUDE_DIR)" "$tmp/probe" > "$tmp/probe.out"; \
 		grep -qx 'external package works' "$$tmp/probe.out"; \
 		echo 'PASS: system Y_ tools, entries, and runtime installation'
