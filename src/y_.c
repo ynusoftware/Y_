@@ -274,7 +274,7 @@ static void tokenize(Parser *parser, const char *source) {
                 add_token(parser, token);
                 continue;
             }
-            if ((directive_length == 8 && strncmp(start, "entryuse", 8) == 0) || (directive_length == 5 && strncmp(start, "hdinc", 5) == 0 && cursor[strspn(cursor, " \\t")] == '<')) {
+            if ((directive_length == 8 && strncmp(start, "entryuse", 8) == 0) || (directive_length == 5 && strncmp(start, "hdinc", 5) == 0 && cursor[strspn(cursor, " \t")] == '<')) {
                 while (*cursor == ' ' || *cursor == '\t') ++cursor;
                 if (*cursor != '<') { report_error(line, "expected '<entry.yhl>' after !#hdinc"); break; }
                 ++cursor;
@@ -304,7 +304,7 @@ static void tokenize(Parser *parser, const char *source) {
                 add_token(parser, token);
                 continue;
             }
-            if ((directive_length == 6 && strncmp(start, "libinc", 6) == 0) || (directive_length == 5 && strncmp(start, "hdinc", 5) == 0 && cursor[strspn(cursor, " \\t")] == '"' )) {
+            if ((directive_length == 6 && strncmp(start, "libinc", 6) == 0) || (directive_length == 5 && strncmp(start, "hdinc", 5) == 0 && cursor[strspn(cursor, " \t")] == '"' )) {
                 token.kind = T_LIBINC;
                 token.text = copy_range(start, directive_length);
                 add_token(parser, token);
