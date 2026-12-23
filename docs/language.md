@@ -25,7 +25,7 @@ dodef main() {
 };
 ```
 
-`stash` creates a function-local variable initialized to `void`; `stash name = value` provides an initial value. Ordinary assignment updates an existing variable or creates one in the current environment when no variable exists. `!$name` is the explicit custom-variable form and uses the same storage rules. Wrap a custom name in `${...}` after `!$` to include punctuation, spaces, or operator characters; escape `}` and `\` with a backslash.
+`stash` creates a function-local variable initialized to `void`; `stash name = value` provides an initial value. Ordinary assignment updates an existing variable or creates one in the current environment when no variable exists. `!$name` is the explicit custom-variable form and uses the same storage rules. Wrap a custom name in `${...}` after `!$` to include punctuation, spaces, or operator characters; escape `}` and `` with a backslash.
 
 ## Functions and control flow
 
@@ -145,15 +145,15 @@ Additional operators:
 
 ## Entries, custom statements, and libraries
 
-Use the single \`!#hdinc\` directive for every Header Library Y import. The delimiter selects how the library is loaded:
+Use the single `!#hdinc` directive for every Header Library Y import. The delimiter selects how the library is loaded:
 
-- \`!#hdinc <ytdio.yhl>\` activates an entry package.
-- \`!#hdinc %stdlib/math.yhl%\` imports a library embedded at build time.
-- \`!#hdinc "path/to/library.yhl"\` loads an external library from disk.
+- `!#hdinc <ytdio.yhl>` activates an entry package.
+- `!#hdinc %stdlib/math.yhl%` imports a library embedded at build time.
+- `!#hdinc "path/to/library.yhl"` loads an external library from disk.
 
-All three forms use the same \`.yhl\` Header Library Y format. Entry packages enable language features; ordinary libraries provide reusable declarations and procedures. The older \`!#entryuse\`, \`!#inclib\`, and \`!#libinc\` spellings remain accepted for compatibility, but new code should use \`!#hdinc\`.
+All three forms use the same `.yhl` Header Library Y format. Entry packages enable language features; ordinary libraries provide reusable declarations and procedures. The older `!#entryuse`, `!#inclib`, and `!#libinc` spellings remain accepted for compatibility, but new code should use `!#hdinc`.
 
-\`\`\`y_
+```y_
 !#hdinc <ytdio.yhl>
 !#hdinc <ytderr.yhl>
 writescrn >^ "hello"
@@ -162,9 +162,9 @@ memdesig !$bytes, 32
 memwrite(!$bytes, 0, 72)
 stash first_byte = memread(!$bytes, 0)
 !#hdinc %stdlib/math.yhl%
-\`\`\`
+```
 
-\`writescrn >^\` is provided by \`ytdio.yhl\` and prints one value and a newline to standard output. \`errstate <^\` is provided by \`ytderr.yhl\` and prints one value and a newline to standard error without marking the program as failed. Using either statement without its entry is a compile-time error. \`memdesig\` creates a zero-filled byte buffer up to 16 MiB; reads and writes use zero-based integer indexes. \`!#adeq "path.yaq"\` loads an external Adequit file into the current environment. Adequits can import \`.yhl\` libraries, perform calculations, and define procedures that the importing \`.yf\` file can call.
+`writescrn >^` is provided by `ytdio.yhl` and prints one value and a newline to standard output. `errstate <^` is provided by `ytderr.yhl` and prints one value and a newline to standard error without marking the program as failed. Using either statement without its entry is a compile-time error. `memdesig` creates a zero-filled byte buffer up to 16 MiB; reads and writes use zero-based integer indexes. `!#adeq "path.yaq"` loads an external Adequit file into the current environment. Adequits can import `.yhl` libraries, perform calculations, and define procedures that the importing `.yf` file can call.
 
 
 ### Header Library Y (`.yhl`) and Adequits (`.yaq`)
