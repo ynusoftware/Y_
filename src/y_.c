@@ -916,7 +916,7 @@ static char *load_external_entry(const char *requested, char **resolved_path) {
 #endif
     base = base ? base + 1 : requested;
     size_t n = strlen(base);
-    if (n <= 4 || strcmp(base + n - 4, ".hly") != 0 ||
+    if (n <= 4 || (strcmp(base + n - 4, ".yhl") != 0 && strcmp(base + n - 4, ".hly") != 0) ||
         strcmp(base, ".hly") == 0 || strstr(base, "..") != NULL)
         return NULL;
 
