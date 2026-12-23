@@ -1,4 +1,4 @@
-!#entryuse <ytderr.hly>;
+!#entryuse <ytderr.yhl>;
 define imint(out, in) {
     when in > out {
         errstate <^ "Input has more characters!";
