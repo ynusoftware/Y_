@@ -1,5 +1,5 @@
 ## Load a Header Library Y file directly from disk.
-## Unlike !#hdinc, this does not require the module to be embedded at build time.
+## The quoted-path form of !#hdinc loads this library directly from disk.
 
 !#hdinc <ytdio.yhl>;
 !#hdinc "stdlib/math.yhl";
