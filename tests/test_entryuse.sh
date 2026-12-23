@@ -1,5 +1,5 @@
 #!/bin/sh
-set -eu
+set -eux
 
 source_file="$(mktemp --suffix=.yf)"
 output="$(mktemp)"
