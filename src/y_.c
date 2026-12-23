@@ -282,7 +282,7 @@ static void tokenize(Parser *parser, const char *source) {
                 while (*cursor && *cursor != '>' && *cursor != '\n') ++cursor;
                 size_t path_length = (size_t)(cursor - path_start);
                 if (*cursor != '>' || path_length <= 4 ||
-                    strncmp(path_start + path_length - 4, ".hly", 4) != 0) {
+                    (strncmp(path_start + path_length - 4, ".yhl", 4) != 0 && strncmp(path_start + path_length - 4, ".hly", 4) != 0)) {
                     report_error(line, "!#entryuse requires a non-empty .hly entry name inside '<' and '>'");
                     break;
                 }
@@ -880,7 +880,7 @@ static char *entry_basename(const char *path) {
     if (windows_base) base = windows_base + 1;
 #endif
     size_t length = strlen(base);
-    if (length <= 4 || strcmp(base + length - 4, ".hly") != 0) return NULL;
+    if (length <= 4 || (strcmp(base + length - 4, ".yhl") != 0 && strcmp(base + length - 4, ".hly") != 0)) return NULL;
     return copy_range(base, length - 4);
 }
 
@@ -2163,7 +2163,7 @@ static Result execute(Stmt *stmt, Env *env) {
         }
         case S_IMPORT: {
             size_t path_length = strlen(stmt->as.import_stmt.path);
-            if (path_length <= 5 || strcmp(stmt->as.import_stmt.path + path_length - 5, ".ysrc") != 0) {
+            if (path_length < 3 || (strcmp(stmt->as.import_stmt.path + path_length - 3, ".yf") != 0 && (path_length <= 5 || strcmp(stmt->as.import_stmt.path + path_length - 5, ".ysrc") != 0))) {
                 report_error_at(stmt->line, stmt->column, "import expects a .ysrc module path");
                 break;
             }
@@ -2226,7 +2226,7 @@ static Result execute(Stmt *stmt, Env *env) {
             Value path = evaluate(stmt->as.expression, env);
             if (path.kind != V_STRING) { report_error_at(stmt->line, stmt->column, "!#libinc expects a quoted .hly path"); break; }
             size_t path_length = strlen(path.as.string);
-            if (path_length <= 4 || strcmp(path.as.string + path_length - 4, ".hly") != 0) {
+            if (path_length <= 4 || (strcmp(path.as.string + path_length - 4, ".yhl") != 0 && strcmp(path.as.string + path_length - 4, ".hly") != 0)) {
                 report_error_at(stmt->line, stmt->column, "!#libinc imports must name a .hly Header Library Y file");
                 break;
             }
@@ -2264,7 +2264,7 @@ static Result execute(Stmt *stmt, Env *env) {
             const char *filename = strrchr(path, '/');
             filename = filename ? filename + 1 : path;
             size_t filename_length = strlen(filename);
-            if (filename_length <= 4 || strcmp(filename + filename_length - 4, ".hly") != 0) {
+            if (filename_length <= 4 || (strcmp(filename + filename_length - 4, ".yhl") != 0 && strcmp(filename + filename_length - 4, ".hly") != 0)) {
                 report_error_at(stmt->line, stmt->column, "embedded imports must name a .hly file");
                 break;
             }
