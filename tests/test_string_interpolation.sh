@@ -23,7 +23,7 @@ EOF
 
 ./gyy -Icld "$source_file" -o "$executable"
 "$executable" >"$output" 2>"$errors"
-expected="$(printf 'Result: 6\nx is 2 and y is 3\nNested call: 5')"
+expected="$(printf 'Result: 6\nInput-style result: 6\nx is 2 and y is 3\nNested call: 5')"
 if [ "$(cat "$output")" != "$expected" ]; then
     cat "$output"
     cat "$errors" >&2
