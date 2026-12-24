@@ -23,7 +23,7 @@ dep:
 test-bare-function-call: ylang gyy
 	sh tests/test_bare_function_call.sh
 
-.PHONY: all clean libraries runtime FORCE test-block-syntax test-install test-diagnostics test-timeo test-lpdo test-file-io test-collections test-exceptions test-modules test-bytecode test-coroutines test-bytecode-format test-entryuse test-voidfunc test-auto-main test-oxy-stat install
+.PHONY: all clean libraries runtime FORCE test-block-syntax test-install test-diagnostics test-timeo test-lpdo test-file-io test-collections test-exceptions test-modules test-bytecode test-coroutines test-bytecode-format test-entryuse test-voidfunc test-auto-main test-oxy-stat test-string-interpolation install
 
 LIBRARY_FILES := $(shell find . -type f \( -name '*.yhl' -o -name '*.hly' \) -not -path './.git/*' -not -path './build/*' | LC_ALL=C sort)
 EMBEDDER := build/embed_hly
@@ -123,6 +123,9 @@ test-block-syntax: ylang gyy
 
 test-oxy-stat: ylang gyy
 	sh tests/test_oxy_stat.sh
+
+test-string-interpolation: ylang gyy
+	sh tests/test_string_interpolation.sh
 
 test-install: all
 	@tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
