@@ -12,7 +12,10 @@ cat > "$source_file" <<'EOF'
 dodef main() {
     stash x = 2;
     stash y = 3;
+    stash text_x = "2";
+    stash text_y = "3";
     writescrn >^ "Result: _:x*y:_";
+    writescrn >^ "Input-style result: _:text_x*text_y:_";
     writescrn >^ "x is _:x:_ and y is _:y:_";
     writescrn >^ "Nested call: _:tostring(x + y):_";
 };
