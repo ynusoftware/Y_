@@ -433,6 +433,7 @@ static Stmt *new_stmt(StmtKind kind, int line, int column) {
 }
 
 static Expr *parse_expression(Parser *p, int minimum);
+static Expr *parse_interpolated_string(Token token);
 
 static Stmt *parse_typed_declaration(Parser *p) {
     Token type = *peek(p);
@@ -482,7 +483,7 @@ static Expr *parse_primary(Parser *p) {
         return call;
     }
     if (match(p, T_NUMBER)) { Expr *e = new_expr(E_VALUE, token.line, token.column); e->as.value.kind = V_NUMBER; e->as.value.as.number = token.number; return e; }
-    if (match(p, T_STRING)) { Expr *e = new_expr(E_VALUE, token.line, token.column); e->as.value.kind = V_STRING; e->as.value.as.string = token.text; return e; }
+    if (match(p, T_STRING)) return parse_interpolated_string(token);
     if (match(p, T_CUSTOM) || match(p, T_NAME)) {
         bool custom = previous(p)->kind == T_CUSTOM;
         char *name = previous(p)->text;
@@ -563,6 +564,95 @@ static Expr *parse_expression(Parser *p, int minimum) {
         left = binary;
     }
     return left;
+}
+
+static Expr *interpolation_string_value(const char *text, int line, int column) {
+    Expr *value = new_expr(E_VALUE, line, column);
+    value->as.value.kind = V_STRING;
+    value->as.value.as.string = copy_range(text, strlen(text));
+    return value;
+}
+
+static Expr *interpolation_to_string(Expr *value, int line, int column) {
+    Expr *call = new_expr(E_CALL, line, column);
+    Expr *callee = new_expr(E_VARIABLE, line, column);
+    callee->as.name = copy_range("tostring", 8);
+    call->as.call.callee = callee;
+    call->as.call.args = malloc(sizeof(*call->as.call.args));
+    if (!call->as.call.args) { fputs("out of memory\n", stderr); exit(2); }
+    call->as.call.args[0] = value;
+    call->as.call.count = 1;
+    return call;
+}
+
+static Expr *interpolation_concat(Expr *left, Expr *right, int line, int column) {
+    if (!left) return right;
+    Expr *joined = new_expr(E_BINARY, line, column);
+    joined->as.binary.op = copy_range("..", 2);
+    joined->as.binary.left = left;
+    joined->as.binary.right = right;
+    return joined;
+}
+
+static const char *find_interpolation_end(const char *start) {
+    char quote = 0;
+    bool escaped = false;
+    for (const char *cursor = start; *cursor; ++cursor) {
+        if (quote) {
+            if (escaped) escaped = false;
+            else if (*cursor == '\\') escaped = true;
+            else if (*cursor == quote) quote = 0;
+            continue;
+        }
+        if (*cursor == '"' || *cursor == '\'') {
+            quote = *cursor;
+            continue;
+        }
+        if (cursor[0] == ':' && cursor[1] == '_') return cursor;
+    }
+    return NULL;
+}
+
+static Expr *parse_interpolated_string(Token token) {
+    const char *cursor = token.text;
+    Expr *result = NULL;
+    const char *opening;
+    while ((opening = strstr(cursor, "_:")) != NULL) {
+        if (opening > cursor) {
+            char *literal = copy_range(cursor, (size_t)(opening - cursor));
+            result = interpolation_concat(result,
+                interpolation_string_value(literal, token.line, token.column),
+                token.line, token.column);
+            free(literal);
+        }
+
+        const char *closing = find_interpolation_end(opening + 2);
+        if (!closing || closing == opening + 2) {
+            report_error_at(token.line, token.column,
+                closing ? "string interpolation cannot be empty" : "unterminated string interpolation; expected ':_'");
+            return result ? result : interpolation_string_value("", token.line, token.column);
+        }
+
+        char *source = copy_range(opening + 2, (size_t)(closing - (opening + 2)));
+        Parser embedded = { .path = active_path };
+        tokenize(&embedded, source);
+        Expr *expression = parse_expression(&embedded, 1);
+        if (peek(&embedded)->kind != T_EOF)
+            report_error_at(token.line, token.column, "unexpected token in string interpolation");
+        result = interpolation_concat(result,
+            interpolation_to_string(expression, token.line, token.column),
+            token.line, token.column);
+        cursor = closing + 2;
+        free(source);
+        if (failed && !check_only) break;
+    }
+
+    if (*cursor) {
+        result = interpolation_concat(result,
+            interpolation_string_value(cursor, token.line, token.column),
+            token.line, token.column);
+    }
+    return result ? result : interpolation_string_value(token.text, token.line, token.column);
 }
 
 static void synchronize_parser(Parser *p) {

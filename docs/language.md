@@ -200,12 +200,15 @@ Only `add` is visible through the imported module table; `private_value` remains
 
 ## Reading input
 
-Use `!#inptype("prompt")` (or `!#inptype "prompt"`) as an expression to display a prompt, read one line from standard input, and return the entered text as a string. Both forms require `!#hdinc <ytdio.yhl>`. Numeric comparisons and arithmetic accept numeric input strings directly. String literals support `/:name:/` interpolation, inserting the current value of `name`:
+Use `!#inptype("prompt")` (or `!#inptype "prompt"`) as an expression to display a prompt, read one line from standard input, and return the entered text as a string. Both forms require `!#hdinc <ytdio.yhl>`. Numeric comparisons and arithmetic accept numeric input strings directly. String literals support interpolation delimited by `_:` and `:_`. The expression between the delimiters can be a variable, a calculation, or a function call; its value is converted to text:
 
 ```y_
 !#hdinc <ytdio.yhl>
 stash username = !#inptype("")
-writescrn >^ "Hello, /:username:/"
+stash x = 2
+stash y = 3
+writescrn >^ "Hello, _:username:_"
+writescrn >^ "Result: _:x*y:_"
 ```
 
 The prompt must be a quoted string. End-of-file before any characters are read returns `void`.
