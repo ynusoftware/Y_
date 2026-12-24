@@ -52,6 +52,8 @@ jobs:
         run: make test-block-syntax
       - name: Test labels, jumps, and exit status
         run: make test-oxy-stat
+      - name: Test string interpolation
+        run: make test-string-interpolation
       - name: Test system include and runtime installation
         run: make test-install
       - name: Check and compile a Y_ program
