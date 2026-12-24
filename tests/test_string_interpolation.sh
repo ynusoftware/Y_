@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-source_file="$(mktemp ./interpolation.XXXXXX.yf)"
+source_file="$(mktemp --suffix=.yf ./interpolation.XXXXXX)"
 executable="$(mktemp ./interpolation-bin.XXXXXX)"
 output="$(mktemp)"
 errors="$(mktemp)"
